@@ -1,0 +1,20 @@
+{
+  "evidence_id": "ev_01JXYZ99",
+  "invocation_id": "inv_01JXYZ0001",
+  "tenant_id": "tenant_alpha",
+  "source_ref": "doc://tenant_alpha/policies/refund-v3.md",
+  "source_revision": "rev_2026-11-01",
+  "corpus_id": "policies",
+  "corpus_revision": "corpus_rev_03",
+  "document_id": "doc_refund_policy",
+  "chunk_id": "chunk_refund_004",
+  "chunk_index": 4,
+  "content_digest": "1ba2e508bfe33974f29391baf4c5fd3fe971f8c5a40d34d0e0d384d2de689a68",
+  "embedding_model": "synthetic-embedding-model",
+  "embedding_revision": "synthetic-embedding-revision",
+  "embedding_dimensions": 3,
+  "provenance_hash": "sha256:33b2e63ae9be5aa5ffa489bb2189bd7bb1b7a4faa0993e7058a3329a0ead9ec0",
+  "trust_level": "untrusted",
+  "retrieval_scope": "tenant_alpha:policies",
+  "captured_at": "2026-12-22T10:15:01Z"
+}

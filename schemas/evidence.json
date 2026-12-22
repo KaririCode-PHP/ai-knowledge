@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kariricode.org/schemas/ai/evidence.v0.3.0.json",
+  "title": "KaririCode AI Retrieval Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidence_id",
+    "invocation_id",
+    "tenant_id",
+    "source_ref",
+    "source_revision",
+    "corpus_id",
+    "corpus_revision",
+    "document_id",
+    "chunk_id",
+    "chunk_index",
+    "content_digest",
+    "embedding_model",
+    "embedding_revision",
+    "embedding_dimensions",
+    "provenance_hash",
+    "trust_level",
+    "retrieval_scope",
+    "captured_at"
+  ],
+  "properties": {
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "invocation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "corpus_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "corpus_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "chunk_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "chunk_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "content_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "embedding_model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "embedding_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "embedding_dimensions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "provenance_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "minLength": 71,
+      "maxLength": 71
+    },
+    "trust_level": {
+      "type": "string",
+      "const": "untrusted",
+      "description": "Retrieved payload never grants authority."
+    },
+    "retrieval_scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
