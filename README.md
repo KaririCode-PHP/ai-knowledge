@@ -1,43 +1,163 @@
 # KaririCode AI Knowledge
 
-**Namespace:** `KaririCode\AI\Knowledge`  
-**Status:** proposed specification v0.3.0 (not an implementation or released package).
+[![CI](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Status](https://img.shields.io/badge/status-specification%20draft-orange)](#limits)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.9.0-blue)](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
 
-AI Knowledge defines the retrieval, versioned provenance, tenant isolation and citation boundary of the KaririCode AI ecosystem. Retrieved documents and model-generated references are untrusted data; neither can grant authority.
+Tenant-scoped retrieval, versioned provenance and explicit citation support for the KaririCode AI ecosystem.
 
-## Specifications and artifacts
+**Specification draft v0.3.0.** Intended namespace: `KaririCode\AI\Knowledge`. No PHP API or Composer package has been released.
 
-- [KC-AI-012 — AI Knowledge](docs/specifications/KC-AI-012.md): normative draft, integration boundary and acceptance oracles.
-- [Retrieval evidence schema](schemas/evidence.json): immutable source/chunk/corpus/embedding lineage with a tenant-bound invocation reference and provenance digest.
-- [Citation schema](schemas/citation.json): citation-to-evidence mapping and explicit support/verification status.
-- [Traceability](tests/traceability.csv): requirement-to-test mapping; runtime and independent acceptance tests are `NOT_RUN`.
-- [Negative cases](tests/negative-cases.md): schema and behavioral defenses, including cross-tenant retrieval, stale tombstones and unsupported citations.
+## Contents
 
-The JSON schemas are Draft 2020-12. The v0.3.0 draft retains v0.2.0 document, source revision, chunk, content digest and embedding lineage. Its retrieval evidence is distinct from the DevKit's independent engineering evidence (commit, tool, verifier and artifact digest). The latter is not represented by these schemas. No wire compatibility with earlier proposed schemas is claimed.
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Limits](#limits)
+- [Architecture](#architecture)
+- [Ecosystem](#ecosystem)
+- [Conformance](#conformance)
+- [Compatibility](#compatibility)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
 
-## Dependency direction
+## Overview
 
-AI Knowledge may consume embedding ports owned by AI Platform. Dataflow, Database, NoSQL and Tenancy are candidate infrastructure integration points; the core stays independent of storage and transport adapters. Use established `kariricode/contract` interfaces where applicable, notably Context, Security/Identity, Configuration/ConfigProvider and DI/ServiceProvider. Authorization belongs at the trusted control boundary. Do not introduce new shared ports before demonstrated cross-component demand. Neither Framework nor Contract depends on this package. DevKit is development-only.
+The proposed component defines the following capabilities:
 
-## Specification checks
+- Document, chunk, corpus and embedding lineage.
+- Mandatory authenticated tenant filtering and access rechecks.
+- Separate embedding spaces and deletion/tombstone enforcement.
+- Evidence and citation records distinguish structural provenance from independently verified support.
 
-Run the schema checks from this directory using Python 3.10+ and `jsonschema` 4.26.0 (test tooling only):
+## Requirements
+
+- PHP ^8.4 for the planned implementation and local DevKit checks.
+- [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
+- [KaririCode Contract](https://github.com/KaririCode-PHP/contract) for applicable shared abstractions.
+- Python 3.10+ for specification fixtures only; no production dependency is introduced.
+
+## Installation
+
+This repository holds design artifacts. It is not published on Packagist, and
+there is no runtime installation command yet. To examine the draft:
 
 ```bash
+git clone https://github.com/KaririCode-PHP/ai-knowledge.git
+cd ai-knowledge
+```
+
+While the initial proposal is under review, check out its pull request branch
+to access the draft files. The Composer manifest identifies the specification project for local tooling;
+it deliberately exports no runtime namespace.
+
+## Usage
+
+The [retrieval evidence](schemas/evidence.json) and [citation](schemas/citation.json) fixtures derive their digests from synthetic source data and lineage. An unverified citation cannot establish a claim, and an external document cannot grant authority. The fixture oracle checks hashes, JSON shape and documented negative cases.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install -r tests/requirements.txt
 python3 tests/validate_schemas.py
 ```
 
-This checks schema validity, synthetic fixtures, strict JSON loading and documented negative shapes. The fixture hashes the exact UTF-8 source bytes and an ordered, compact JSON serialization of its lineage envelope. The timestamp check requires a calendar-valid date, explicit offset and representable seconds; invalid dates, missing offsets and leap-second values are rejected. This fixture encoding is not a production interoperability decision. It is not a storage or RAG implementation test, proof of isolation, evidence of truth, or a KaririCode/ARFA/ASVS certification. PHP implementation and normative DevKit quality/security checks remain future admission work; no runtime dependencies, PHP package or release tag are created by this draft.
+These commands exercise synthetic development fixtures without a provider account
+or production credentials.
 
-## Normative baseline
+## Limits
 
-- [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
-- [KaririCode Contract](https://github.com/KaririCode-PHP/contract/tree/4a3263ef4f2353ec5f5e23020032aa49c144fd51)
-- [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit/tree/2b828d31156fefd12c078f61a3f5ed65e0663ec9)
+No storage adapter, vector index, RAG implementation or retrieval quality benchmark exists. Source hashes establish integrity, not truth, and the fixture serialization is not a production interoperability decision. This is not a certified implementation.
 
-ARFA 1.3 and the Specification govern future PHP implementation and admission. Evidence must bind the evaluated revision and approved verifier; publication of these documents does not assert conformance.
+## Architecture
 
-See the [admission plan](docs/quality/ADMISSION.md) and [portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md). The Composer manifest identifies a specification project for local tooling only; it does not export a runtime package or namespace.
+Trusted context → tenant and ACL filter → provider-independent retrieval → source authorization recheck → evidence and citation. AI Platform owns the embedding capability; storage adapters stay outside the domain.
 
-The [local draft validation](docs/quality/DRAFT-VALIDATION.md) records what was actually checked.
+Existing ecosystem contracts are reused before new abstractions are proposed.
+Expected validation and authorization failures are domain Results; exceptional
+failures follow the official Contract exception families. No model-generated
+content grants permission, and no configuration secret has a default.
+
+## Ecosystem
+
+- [KaririCode AI Platform](https://github.com/KaririCode-PHP/ai-platform)
+- [KaririCode MCP](https://github.com/KaririCode-PHP/mcp)
+- [KaririCode AI Agent](https://github.com/KaririCode-PHP/ai-agent)
+- [KaririCode Framework](https://github.com/KaririCode-PHP/framework)
+- [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit)
+
+The four AI components are optional. Framework and Contract do not take
+mandatory dependencies on them.
+
+## Conformance
+
+| Standard | Status |
+| --- | --- |
+| Specification 4.9.0 | Design baseline; runtime admission pending |
+| ARFA 1.3 | No level declared |
+| ASVS 5.0 | No level declared |
+| Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
+| Runtime quality, security and performance | NOT_RUN |
+
+See the [admission plan](docs/quality/ADMISSION.md). Documentation and schema
+validation are not runtime certification.
+
+## Compatibility
+
+Draft schemas may change before the first approved release. No public PHP API,
+wire-format compatibility promise or release tag exists. Future compatibility
+is governed by Semantic Versioning and Specification §32.
+
+## Development
+
+Use the verified official DevKit and Composer, then run the same draft checks
+locally before pushing:
+
+```bash
+composer validate --strict
+composer audit --locked --abandoned=fail
+kcode --no-docker docs:lint
+kcode --no-docker secret:scan
+python3 tests/validate_schemas.py
+```
+
+The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
+8.4 and 8.5. Full runtime gates apply when implementation begins.
+
+## Documentation
+
+- [KC-AI-012 — AI Knowledge](docs/specifications/KC-AI-012.md)
+- [Negative cases](tests/negative-cases.md)
+- [Traceability](tests/traceability.csv)
+- [Synthetic source fixture](tests/fixtures/source.txt)
+- [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
+- [Admission plan](docs/quality/ADMISSION.md)
+- [Local draft validation](docs/quality/DRAFT-VALIDATION.md)
+
+## Security
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+No runtime ASVS claim is made.
+
+## Contributing
+
+Follow [AGENTS.md](AGENTS.md), the KaririCode Specification and Conventional
+Commits. Open a focused pull request with evidence; do not bypass gates or
+claim results that were not executed.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE).
