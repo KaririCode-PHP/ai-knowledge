@@ -54,7 +54,7 @@ result.
 
 ## References
 
-- [KC-AI-012](../specifications/KC-AI-012.md), requirements R02, R03 and R04.
+- [KC-AI-012](../spec/KC-AI-012.md), requirements R02, R03 and R04.
 - [pgvector 1.0.0](https://github.com/pgvector/pgvector/blob/v1.0.0/README.md#multitenancy):
   filtering and multitenancy.
 - [PostgreSQL 19, table partitioning](https://www.postgresql.org/docs/19/ddl-partitioning.html).
