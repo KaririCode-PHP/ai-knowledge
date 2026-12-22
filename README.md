@@ -135,7 +135,7 @@ The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
 
 ## Documentation
 
-- [KC-AI-012 — AI Knowledge](docs/specifications/KC-AI-012.md)
+- [KC-AI-012 — AI Knowledge](docs/spec/KC-AI-012.md)
 - [ADR-001 — Exact search first](docs/adr/ADR-001-exact-search-first.md)
 - [Negative cases](tests/negative-cases.md)
 - [Traceability](tests/traceability.csv)
