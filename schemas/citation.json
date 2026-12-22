@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kariricode.org/schemas/ai/citation.v0.3.0.json",
+  "title": "KaririCode AI Citation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "citation_id",
+    "evidence_id",
+    "invocation_id",
+    "tenant_id",
+    "source_ref",
+    "source_revision",
+    "corpus_id",
+    "corpus_revision",
+    "document_id",
+    "chunk_id",
+    "chunk_index",
+    "content_digest",
+    "embedding_model",
+    "embedding_revision",
+    "embedding_dimensions",
+    "support_status",
+    "verification_method",
+    "verification_ref",
+    "faithfulness_caveat"
+  ],
+  "properties": {
+    "citation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "evidence_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "invocation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "corpus_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "corpus_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "chunk_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "chunk_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "content_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "embedding_model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "embedding_revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "embedding_dimensions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "score": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "support_status": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "partial",
+        "unverified",
+        "contradicted"
+      ]
+    },
+    "verification_method": {
+      "type": "string",
+      "enum": [
+        "nli",
+        "llm_judge",
+        "human",
+        "none"
+      ]
+    },
+    "verification_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "faithfulness_caveat": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "support_status": {
+            "enum": [
+              "verified",
+              "partial",
+              "contradicted"
+            ]
+          }
+        },
+        "required": [
+          "support_status"
+        ]
+      },
+      "then": {
+        "required": [
+          "verification_ref"
+        ],
+        "properties": {
+          "verification_method": {
+            "enum": [
+              "nli",
+              "llm_judge",
+              "human"
+            ]
+          },
+          "verification_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verification_method": {
+            "const": "none"
+          }
+        },
+        "required": [
+          "verification_method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "support_status": {
+            "const": "unverified"
+          },
+          "verification_ref": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verification_method": {
+            "enum": [
+              "nli",
+              "llm_judge"
+            ]
+          }
+        },
+        "required": [
+          "verification_method"
+        ]
+      },
+      "then": {
+        "required": [
+          "faithfulness_caveat"
+        ],
+        "properties": {
+          "faithfulness_caveat": {
+            "const": true
+          }
+        }
+      }
+    }
+  ]
+}

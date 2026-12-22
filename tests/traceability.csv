@@ -1,0 +1,19 @@
+requirement,test,oracle,status
+KC-AI-012-R01,KC-AI-012-T01,"Chunk provenance links source, corpus, document and model revision; digest tampering rejected",NOT_RUN
+KC-AI-012-R02,KC-AI-012-T02,"Cross-tenant retrieval returns zero unauthorized hits; revocation denies materialization",NOT_RUN
+KC-AI-012-R03,KC-AI-012-T03,"Different model revisions or dimensions rejected before scoring",NOT_RUN
+KC-AI-012-R04,KC-AI-012-T04,"Deleted document cannot appear after committed tombstone",NOT_RUN
+KC-AI-012-R05,KC-AI-012-T05,"Citation resolves to authorized source revision and policy-approved review",NOT_RUN
+KC-AI-012-R02,NEG-03,"Tenant mutation in model arguments rejected before tool or DB",NOT_RUN
+KC-AI-012-R01,NEG-08-K1,"Numeric strings and invalid dimensions rejected without coercion",SCHEMA_TEST
+KC-AI-012-R05,NEG-10,"Unverified citations cannot satisfy completion proof",NOT_RUN
+KC-AI-012-R01,KNOW-NEG-01,"Missing source revision or malformed digest rejected",SCHEMA_TEST
+KC-AI-012-R02,KNOW-NEG-02,"Trusted flag on retrieved payload rejected",SCHEMA_TEST
+KC-AI-012-R05,KNOW-NEG-03,"Verified without valid method or review record rejected",SCHEMA_TEST
+KC-AI-012-R05,KNOW-NEG-04,"Model-assisted verification missing caveat rejected",SCHEMA_TEST
+KC-AI-012-R01,KNOW-NEG-05,"Duplicate JSON keys and non-finite values rejected",SCHEMA_TEST
+KC-AI-012-R05,KNOW-NEG-06,"Citation/evidence lineage mismatch rejected",NOT_RUN
+KC-AI-012-R01,KNOW-NEG-07,"Tampered bytes or unauthorized verifier rejected",NOT_RUN
+KC-AI-012-R02,KNOW-NEG-08,"Revocation denies materialization after retrieval",NOT_RUN
+KC-AI-012-R04,KNOW-NEG-09,"Tombstone suppresses stale index/cache hits",NOT_RUN
+KC-AI-012-R03,KNOW-NEG-10,"Incompatible embedding space rejected before scoring",NOT_RUN
