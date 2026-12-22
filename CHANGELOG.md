@@ -10,5 +10,7 @@ for released APIs and Conventional Commits.
 - Establish the English v0.3.0 draft specifications, acceptance oracles and
   component ownership before runtime implementation.
 - Document the applicable KaririCode Specification and evidence requirements.
+- Accept ADR-001: search is exact first, and a tenant that outgrows it gets its own
+  partition before any approximate index.
 
 No runtime API, public package or formal conformity level is released.
