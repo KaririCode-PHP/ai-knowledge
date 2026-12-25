@@ -9,7 +9,7 @@
 | KNOW-NEG-02 | Schema | Retrieved source has `trust_level: trusted` | Reject elevation of retrieval content | Executable shape test |
 | KNOW-NEG-03 | Schema | `support_status: verified` with method `none` or absent/null verification record | Reject unsupported verification claim shape | Executable shape test |
 | KNOW-NEG-04 | Schema | Model-assisted method omits caveat or sets it false | Reject misleading claim shape | Executable shape test |
-| KNOW-NEG-05 | Schema | Duplicate JSON object key or non-finite number | Reject at parser gate | Executable shape test |
+| KNOW-NEG-05 | Schema | Duplicate JSON object key, non-finite number or a decimal that rounds to a valid bound/integer | Reject duplicate/non-finite input at the parser gate; preserve decimal precision and reject nonconforming exact values at the schema gate | Executable shape test |
 | KNOW-NEG-06 | Runtime | Citation and evidence differ in tenant, corpus, revision, chunk, content digest or embedding space | Reject; no proof emitted | NOT_RUN |
 | KNOW-NEG-07 | Runtime | Source bytes differ from recorded digest or verifier is not policy-authorized | Reject verification; no proof emitted | NOT_RUN |
 | KNOW-NEG-08 | Runtime | Authorized retrieval followed by ACL revocation | Deny materialization; no stale cache bypass | NOT_RUN |

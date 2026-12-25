@@ -124,9 +124,12 @@ locally before pushing:
 
 ```bash
 composer validate --strict
-composer audit --locked --abandoned=fail
+composer install --no-interaction --no-plugins --no-scripts
+composer audit --locked --abandoned=fail --no-plugins --no-scripts
 kcode --no-docker docs:lint
 kcode --no-docker secret:scan
+kcode --no-docker docs:examples:run --json
+kcode --no-docker security
 python3 tests/validate_schemas.py
 ```
 
