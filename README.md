@@ -76,7 +76,8 @@ or production credentials.
 
 ## Limits
 
-No storage adapter, vector index, RAG implementation or retrieval quality benchmark exists. Source hashes establish integrity, not truth, and the fixture serialization is not a production interoperability decision. This is not a certified implementation.
+No storage adapter, vector index, RAG implementation or retrieval quality benchmark exists. Source hashes establish integrity, not truth, and the fixture serialization is not a production interoperability decision. See the
+[accepted lineage canonicalization decision](docs/adr/ADR-002-lineage-canonicalization.md). This is not a certified implementation.
 
 ## Architecture
 
