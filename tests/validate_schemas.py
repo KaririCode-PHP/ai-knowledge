@@ -60,10 +60,29 @@ def finite_number(value: str) -> int | Decimal:
     return int(number) if number == number.to_integral_value() else number
 
 
+def require_utf8_strings(payload: object) -> None:
+    """Reject decoded UTF-16 surrogates before canonical UTF-8 serialization."""
+    pending = [payload]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, str):
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError as error:
+                raise ValueError("JSON string contains a non-scalar Unicode code point") from error
+        elif isinstance(value, dict):
+            pending.extend(value.keys())
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
 def strict_json(raw: str) -> object:
-    return json.loads(
+    payload = json.loads(
         raw, object_pairs_hook=unique_object, parse_constant=reject_constant, parse_float=finite_number
     )
+    require_utf8_strings(payload)
+    return payload
 
 
 def date_time_checker() -> FormatChecker:
@@ -209,6 +228,34 @@ def main() -> None:
         payload = strict_json(json.dumps(mutation).replace('"__numeric_token__"', token))
         validators["evidence"].validate(payload)
         print(f"PASS exact integral JSON number {token}")
+
+    # Unicode scalar values must survive canonical UTF-8 serialization without
+    # substitution. The parser must reject malformed escapes before schema checks.
+    for label, raw in (
+        ("lone high surrogate", r'{"tenant_id":"\uD800"}'),
+        ("lone low surrogate", r'{"source_ref":"\uDC00"}'),
+        ("reversed surrogate pair", r'{"tenant_id":"\uDC00\uD800"}'),
+        ("surrogate in key", r'{"\uD800":"value"}'),
+        ("surrogate in array", r'{"nested":[{"items":["\uDBFF"]}]}'),
+        ("top-level surrogate", r'"\uDFFF"'),
+    ):
+        fail_parse(f"KNOW-NEG-11 {label}", raw)
+
+    for name in ("evidence", "citation"):
+        raw = (ROOT / f"tests/fixtures/{name}.example.json").read_text(encoding="utf-8")
+        # Preserve the original JSON source; do not round scores via serialization.
+        parsed = json.loads(raw)
+        for field in ("tenant_id", "source_ref", "source_revision", "document_id", "chunk_id", "embedding_model"):
+            invalid = dict(parsed, **{field: "\ud800"})
+            fail_parse(f"KNOW-NEG-11 {name} {field}", json.dumps(invalid))
+
+        unicode_payload = dict(parsed, source_ref="doc://tenant_alpha/policies/ação-😀")
+        literal = strict_json(json.dumps(unicode_payload, ensure_ascii=False))
+        escaped = strict_json(json.dumps(unicode_payload, ensure_ascii=True))
+        require(literal == escaped, f"KNOW-NEG-11 {name} paired escapes and UTF-8 agree")
+        validators[name].validate(literal)
+        require(literal["source_ref"].encode("utf-8") == escaped["source_ref"].encode("utf-8"),
+                f"KNOW-NEG-11 {name} scalar bytes agree")
 
     fail_parse("KNOW-NEG-05 duplicate tenant", '{"tenant_id":"tenant_a","tenant_id":"tenant_b"}')
     for token in ("NaN", "Infinity", "-Infinity", "1e999"):

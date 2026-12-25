@@ -17,3 +17,4 @@ KC-AI-012-R01,KNOW-NEG-07,"Tampered bytes or unauthorized verifier rejected",NOT
 KC-AI-012-R02,KNOW-NEG-08,"Revocation denies materialization after retrieval",NOT_RUN
 KC-AI-012-R04,KNOW-NEG-09,"Tombstone suppresses stale index/cache hits",NOT_RUN
 KC-AI-012-R03,KNOW-NEG-10,"Incompatible embedding space rejected before scoring",NOT_RUN
+KC-AI-012-R01,KNOW-NEG-11,"Non-scalar string and member name rejected before canonical UTF-8 serialization",SCHEMA_TEST

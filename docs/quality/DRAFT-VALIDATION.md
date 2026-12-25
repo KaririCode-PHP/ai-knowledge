@@ -33,3 +33,17 @@ The current workflow pins DevKit 1.12.1 (SHA-256
 That artifact's bundled specification checker is 4.8.1; the normative design
 baseline remains 4.9.0. Fixture tests are not an independent admission verdict,
 and the production serialization or runtime numeric policy remains NOT_RUN.
+
+## Unicode fixture regression (2026-12-25)
+
+KC-AI-012-R01 requires an independently reproducible provenance digest. The
+draft parser accepted isolated UTF-16 surrogate escapes in lineage fields
+that passed schema validation but could not be encoded in canonical UTF-8.
+The parser now rejects such values in object keys, strings, arrays and scalar
+roots before validation, rather than replacing or dropping characters. Valid
+supplementary-plane scalars in literal UTF-8 and equivalent escaped pairs are
+accepted and produce identical source-reference bytes (KNOW-NEG-11).
+
+This applies the interoperability constraint discussed in
+[RFC 8259 §8.2](https://www.rfc-editor.org/rfc/rfc8259.html#section-8.2);
+it is not a claim of full I-JSON conformance or runtime admission.
