@@ -1,6 +1,6 @@
 # ADR-002: Reuse canonical JSON for retrieval lineage
 
-- Status: Proposed — maintainer decision pending
+- Status: Accepted (maintainer approval, 2026-12-25)
 - Date: 2026-12-25
 
 ## Context
@@ -17,7 +17,7 @@ to Serializer for M1, P1 and A1. K1 also needs these capabilities; it is not nam
 in that decision. A [reproducible comparison][comparison] demonstrates the
 difference before runtime implementation begins.
 
-## Decision (proposed)
+## Decision
 
 1. Reuse the officially admitted `kariricode/serializer` strict JSON reader and
    RFC 8785 canonicalization for K1. Do not add a second canonicalizer or a
@@ -40,7 +40,7 @@ difference before runtime implementation begins.
    invocation, captured source bytes, acquisition scope and authorization
    separately. A matching lineage digest never satisfies those checks alone.
 5. Decide storage-domain ranges for chunk index and embedding dimension before
-   runtime admission. This proposal does not silently narrow the current JSON
+   runtime admission. This decision does not silently narrow the current JSON
    schemas or assert that all schema integers fit a storage representation.
 
 ## Consequences
@@ -51,8 +51,8 @@ difference before runtime implementation begins.
 - Strict parsing, schema validation, canonicalization and source/authorization
   checks remain logically separate. No unsupported record becomes verified
   through its digest alone.
-- A maintainer decision is required to include K1 in shared mechanism ownership
-  before a runtime dependency or production implementation is introduced.
+- The maintainer approved K1 reuse. Align the shared mechanism ownership
+  record before a runtime dependency or production implementation is introduced.
 
 ## Alternatives considered
 

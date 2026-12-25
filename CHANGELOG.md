@@ -13,7 +13,7 @@ for released APIs and Conventional Commits.
 - Accept ADR-001: search is exact first, and a tenant that outgrows it gets its own
   partition before any approximate index.
 
-- Propose ADR-002 for reuse of the ecosystem canonicalizer and record 13
+- Accept ADR-002 for reuse of the ecosystem canonicalizer and record 13
   differential lineage controls; no production contract is activated.
 
 ### Changed

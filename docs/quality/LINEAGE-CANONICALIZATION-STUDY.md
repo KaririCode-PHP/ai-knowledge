@@ -46,6 +46,6 @@ v3.3.0 installation. Node and the existing Python fixture dependencies must
 be available. The script never contacts a provider or changes repository data.
 No new runtime dependency is introduced.
 
-See [proposed ADR-002](../adr/ADR-002-lineage-canonicalization.md). Acceptance
-and implementation of the canonical lineage format, storage range,
-source-byte binding and authorization are NOT_RUN.
+See [accepted ADR-002](../adr/ADR-002-lineage-canonicalization.md).
+Implementation of the canonical lineage format, storage range, source-byte
+binding and authorization are NOT_RUN.
