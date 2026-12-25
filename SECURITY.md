@@ -14,3 +14,16 @@ not change the applicable license or legal obligations.
 No runtime version is supported yet. No ASVS level is declared; a draft schema
 is not certification. Runtime releases require independent evidence, the
 official security gate and the release-admission process.
+
+## K1 proposed threat model
+
+K1 assumes an authenticated control plane and untrusted document/model inputs.
+A dedicated PostgreSQL role without ownership or RLS bypass, explicit scoped
+queries, transaction-local context, and authorization at the materialization
+boundary are independent planned controls. A pooled connection must not retain
+tenant context across invocations. Revocation and tombstones require concurrent
+tests at the declared authorization linearization point. Unknown authority,
+non-finite distances, incompatible spaces and exhausted budgets fail closed
+or produce explicitly incomplete results without relaxing access.
+See the [entry gate and adversarial tests](docs/quality/K1-ENTRY-GATE.md).
+All runtime controls remain NOT_RUN.

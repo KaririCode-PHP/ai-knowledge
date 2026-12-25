@@ -7,6 +7,10 @@ for released APIs and Conventional Commits.
 
 ### Added
 
+- Accept the K1 storage domain, isolated retrieval consumer, threat model and
+  entry gate with reproducible numeric boundary diagnostics. Runtime admission
+  remains pending.
+
 - Establish the English v0.3.0 draft specifications, acceptance oracles and
   component ownership before runtime implementation.
 - Document the applicable KaririCode Specification and evidence requirements.
