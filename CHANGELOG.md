@@ -22,6 +22,10 @@ for released APIs and Conventional Commits.
 
 ### Changed
 
+- Refine accepted ADR-003 with exact source bounds, explicit binary64-to-binary32
+  quantization and canonical storage transfer. Record the actual pgvector bit
+  diagnostic without claiming runtime or security admission.
+
 - Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
   Specification §17.2 gives to specifications.
 

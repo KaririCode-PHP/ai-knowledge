@@ -2,6 +2,7 @@
 
 - Status: Accepted (maintainer decision, 2026-12-25)
 - Date: 2026-12-25
+- Refinement: explicit two-stage quantization approved, 2026-12-25
 
 ## Context
 
@@ -29,7 +30,19 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
    These are K1 storage-domain limits; do not change the shared shape schemas
    or coerce values to enter the range.
 4. Accept only finite vector elements with absolute value at most 2^54 before
-   explicit binary32 conversion. At most 16,000 differences of magnitude
+   explicit binary32 conversion. Check the exact source decimal token against
+   the bound before any floating-point conversion. Use the official Serializer
+   observed-number API from a signed, admitted release; do not reparse the
+   source with a second permissive decoder. Convert the validated coordinate
+   to binary64 using round-to-nearest, ties-to-even, then explicitly quantize
+   to binary32 using round-to-nearest, ties-to-even. Normalize either sign of
+   quantized zero to positive zero for storage only. Send the canonical decimal
+   representation of that already-quantized coordinate to PostgreSQL, not the
+   original decimal token. Require identical binary32 bits from the database.
+   Direct source-decimal-to-binary32 rounding is not the contract: the two
+   rounding paths may differ near a midpoint. See the
+   [transfer diagnostic](../quality/K1-QUANTIZATION-STUDY.md).
+   At most 16,000 differences of magnitude
    2^55 have squared sum less than 2^124, below the binary32 maximum of
    approximately 2^128. This provides headroom for accumulation. The stored
    representation and all test oracles use the same binary32 coordinates.
@@ -60,6 +73,9 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
 - The accepted lineage encoding is unchanged; before persistence, the adapter
   adds a separate exact storage check. Values accepted by shape validation
   can still fail K1 storage admission.
+- Published Serializer 3.3.0 does not expose the required observed-number API.
+  The integrated main implementation is not a released dependency; runtime
+  adoption requires an admitted release.
 - K1 requires reproducible PostgreSQL/pgvector tests of range, rounding,
   score overflow, tenant predicates and RLS including connection reuse,
   revocation and tombstone races, and incomplete scan outcomes.
@@ -75,6 +91,8 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
   overflow even when both endpoints are finite.
 - A universal normalized-vector bound: rejected because it silently imposes
   a provider convention. The proposed limit follows the selected arithmetic.
+- Direct decimal-to-binary32 conversion: rejected because it can disagree with
+  the explicitly staged PHP value even when both are correctly rounded.
 - Approximate search or shared tenant index: rejected by accepted ADR-001.
 - Treating RLS or an application filter as the sole isolation control: rejected;
   the first lab must exercise both independently.
