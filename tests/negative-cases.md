@@ -15,5 +15,6 @@
 | KNOW-NEG-08 | Runtime | Authorized retrieval followed by ACL revocation | Deny materialization; no stale cache bypass | NOT_RUN |
 | KNOW-NEG-09 | Runtime | Tombstoned revision remains present in stale index/cache | Suppress candidate before materialization | NOT_RUN |
 | KNOW-NEG-10 | Runtime | Query/index model, revision or dimensions mismatch | Reject before scoring | NOT_RUN |
+| KNOW-NEG-11 | Parser | Decoded member name or string contains an unpaired UTF-16 surrogate | Reject before schema validation and canonical UTF-8 serialization; accept valid scalar values and paired escapes | Executable parser test |
 
 The executable shape tests prove only that malformed records cannot pass the schema/parser gate. They cannot demonstrate that the runtime supplied authenticated tenant context, enforced authorization or performed independent verification. The runtime tests require an actual approved implementation and pinned evidence.

@@ -27,4 +27,8 @@ for released APIs and Conventional Commits.
   turn a fractional dimension, chunk index or out-of-range score into a valid value.
   Exact integral JSON numbers remain compatible with Draft 2020-12.
 
+- Reject unpaired UTF-16 surrogates before the synthetic schema oracle can
+  accept a lineage that cannot be serialized canonically as UTF-8. Valid
+  Unicode scalar values and equivalent paired escapes remain accepted.
+
 No runtime API, public package or formal conformity level is released.
