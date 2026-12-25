@@ -1,4 +1,4 @@
-# K1 entry gate — proposed, not admitted
+# K1 entry gate — accepted scope, not admitted
 
 Baseline: signed AI Knowledge main `664f7b7`; shared AI Platform
 `ae4b514`, Specification 4.9.0, ARFA 1.3; DevKit 1.12.1. This review
@@ -63,11 +63,11 @@ cc -std=c17 -O2 -fno-fast-math -Wall -Wextra -Werror tests/research/float32-boun
 
 | Condition | Status |
 | --- | --- |
-| First consumer: proposed Examples `labs/knowledge-lineage`; isolated synthetic two-tenant corpus | REVIEW |
+| First consumer: accepted Examples `labs/knowledge-lineage`; isolated synthetic two-tenant corpus | PASS scope decision; consumer NOT_RUN |
 | Reuse review: signed release revisions and relevant public APIs above | REVIEW |
-| Accepted ADR-001/002; ADR-003 storage, authority, and numeric semantics | REVIEW — ADR-003 owner acceptance pending |
+| Accepted ADR-001/002; ADR-003 storage, authority, and numeric semantics | PASS maintainer ADR-003 acceptance; implementation NOT_RUN |
 | AIK code allocation on main | PASS documentary allocation; signed dist registry BLOCKED |
-| Spec §31 library manifest, tools/locks, root configurations, exact dependency admission | NOT_RUN; prepare after owner decision |
+| Spec §31 library manifest, tools/locks, root configurations, exact dependency admission | NOT_RUN; prepare against accepted scope |
 | Threat model and negative acceptance criteria | REVIEW; runtime evidence NOT_RUN |
 | Runtime source, applicable quality/security/performance, ARFA/ASVS and independent admission | NOT_RUN |
 

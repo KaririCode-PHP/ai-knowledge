@@ -7,7 +7,7 @@ for released APIs and Conventional Commits.
 
 ### Added
 
-- Propose the K1 storage domain, isolated retrieval consumer, threat model and
+- Accept the K1 storage domain, isolated retrieval consumer, threat model and
   entry gate with reproducible numeric boundary diagnostics. Runtime admission
   remains pending.
 

@@ -1,6 +1,6 @@
 # ADR-003: Bound the first exact-search storage domain
 
-- Status: Proposed (maintainer acceptance required)
+- Status: Accepted (maintainer decision, 2026-12-25)
 - Date: 2026-12-25
 
 ## Context
@@ -16,7 +16,7 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
 
 ## Decision
 
-1. Use a synthetic, isolated consumer proposed at
+1. Use a synthetic, isolated consumer at
    `examples/labs/knowledge-lineage`: no model provider, existing application,
    real user data or production service is needed to demonstrate K1.
 2. Use exact, exhaustive L2 retrieval on PostgreSQL with pgvector 1.0.0. The
@@ -82,7 +82,7 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
 ## References
 
 - [KC-AI-012](../spec/KC-AI-012.md), R01–R03; ADR-001 and ADR-002.
-- [Entry study and proposed acceptance oracles](../quality/K1-ENTRY-GATE.md).
+- [Entry study and acceptance oracles](../quality/K1-ENTRY-GATE.md).
 - [pgvector 1.0.0 vector storage](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/src/vector.h).
 - [pgvector 1.0.0 L2 accumulator](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/src/vecutils.c).
 - [PostgreSQL row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html).
