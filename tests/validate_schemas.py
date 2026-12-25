@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+from decimal import Decimal, InvalidOperation
 from math import isfinite
 import re
 from datetime import datetime
@@ -44,11 +45,19 @@ def reject_constant(value: str) -> None:
     raise ValueError(f"Invalid JSON numeric constant: {value}")
 
 
-def finite_number(value: str) -> float:
-    number = float(value)
-    if not isfinite(number):
+def finite_number(value: str) -> int | Decimal:
+    # Preserve decimal precision through the schema checks. Binary floating-point
+    # rounding can otherwise turn an out-of-range score or fraction into a valid
+    # endpoint or integer. Retain the existing finite-representation range guard.
+    try:
+        number = Decimal(value)
+    except InvalidOperation as error:
+        raise ValueError("JSON number outside supported decimal representation") from error
+    if not isfinite(float(number)):
         raise ValueError("JSON number outside supported finite representation")
-    return number
+    # Draft 2020-12 treats exact integral numbers (including 3.0 and 3e0) as
+    # integers. jsonschema does not recognize an integral Decimal as an integer.
+    return int(number) if number == number.to_integral_value() else number
 
 
 def strict_json(raw: str) -> object:
@@ -179,6 +188,27 @@ def main() -> None:
     fail_shape("KNOW-NEG-04 absent caveat", citation_validator, {key: value for key, value in verified_shape.items() if key != "faithfulness_caveat"})
     fail_shape("KNOW-NEG-04 false caveat", citation_validator, dict(verified_shape, faithfulness_caveat=False))
     fail_shape("strict citation score above one", citation_validator, dict(citation, score=1.1))
+
+    # Serialize a synthetic mutation, then insert the exact JSON number token.
+    # Using a Python float here would erase the defect before strict_json sees it.
+    for name, field, token in (
+        ("citation", "score", "1.0000000000000001"),
+        ("citation", "score", "-1e-999"),
+        ("evidence", "chunk_index", "1e-999"),
+        ("evidence", "embedding_dimensions", "3.0000000000000001"),
+        ("citation", "embedding_dimensions", "2.9999999999999999"),
+    ):
+        raw = (ROOT / f"tests/fixtures/{name}.example.json").read_text(encoding="utf-8")
+        mutation = dict(json.loads(raw), **{field: "__numeric_token__"})
+        payload = strict_json(json.dumps(mutation).replace('"__numeric_token__"', token))
+        fail_shape(f"KNOW-NEG-05 {name} {field} exact {token}", validators[name], payload)
+
+    for token in ("3.0", "3e0"):
+        raw = (ROOT / "tests/fixtures/evidence.example.json").read_text(encoding="utf-8")
+        mutation = dict(json.loads(raw), embedding_dimensions="__numeric_token__")
+        payload = strict_json(json.dumps(mutation).replace('"__numeric_token__"', token))
+        validators["evidence"].validate(payload)
+        print(f"PASS exact integral JSON number {token}")
 
     fail_parse("KNOW-NEG-05 duplicate tenant", '{"tenant_id":"tenant_a","tenant_id":"tenant_b"}')
     for token in ("NaN", "Infinity", "-Infinity", "1e999"):

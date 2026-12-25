@@ -18,4 +18,13 @@ for released APIs and Conventional Commits.
 - Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
   Specification §17.2 gives to specifications.
 
+- Pin the verified DevKit 1.12.1 artifact and execute its applicable
+  documentation and dependency-audit draft gates.
+
+### Fixed
+
+- Preserve exact decimal values in the synthetic schema oracle so rounding cannot
+  turn a fractional dimension, chunk index or out-of-range score into a valid value.
+  Exact integral JSON numbers remain compatible with Draft 2020-12.
+
 No runtime API, public package or formal conformity level is released.

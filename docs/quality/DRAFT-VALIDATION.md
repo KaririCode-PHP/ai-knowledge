@@ -18,3 +18,18 @@ read on the exact pull request revision. No runtime code or release exists.
 PHPUnit, PHPStan, Psalm, CS-Fixer, mutation, benchmark, full security scan,
 Specification admission, independent ARFA and ASVS evidence remain NOT_RUN.
 No levels are declared. See [admission plan](ADMISSION.md).
+
+## Numeric fixture regression (2026-12-25)
+
+The draft oracle must evaluate the actual numeric value, not a rounded binary
+floating-point approximation. Under KNOW-NEG-05 (see the negative-case table),
+the previous parser accepted values just above the maximum score and fractional
+chunk indexes or embedding dimensions rounded to integers. The fixture parser
+now preserves exact decimal values, retaining the finite-range guard; exact
+integral JSON numbers remain valid under Draft 2020-12.
+
+The current workflow pins DevKit 1.12.1 (SHA-256
+`e7c564952a0228fef8ac0a44e822c047ee2dce76ae76c5fa28a7df16475c42b2`).
+That artifact's bundled specification checker is 4.8.1; the normative design
+baseline remains 4.9.0. Fixture tests are not an independent admission verdict,
+and the production serialization or runtime numeric policy remains NOT_RUN.
