@@ -45,10 +45,12 @@ cases. This is a proposal-specific check, not a schema change.
 The native C diagnostic mirrors pgvector 1.0.0's binary32 L2 accumulation.
 Both opposite FLT_MAX endpoints and +/-1e20 are finite coordinates but
 produce infinite accumulated distance. At the proposed bound +/-2^54 across
-16,000 dimensions the observed sum is finite (0x1.f4p+123). The diagnostic
-is not compiled PostgreSQL integration evidence. The storage boundary,
-quantization contract, finite score and ranking must be tested in a real
-pinned PostgreSQL/pgvector instance; none is available in this environment.
+16,000 dimensions the observed sum is finite (0x1.f4p+123). The C diagnostic
+is not compiled PostgreSQL integration evidence. A later
+[transfer diagnostic](K1-QUANTIZATION-STUDY.md) verifies 2,004 staged values
+against actual PostgreSQL 17.12 and pgvector 1.0.0 in single-user mode.
+Range, finite score, ranking and authenticated multi-session integration
+remain mandatory runtime checks; the diagnostic does not establish them.
 
 Reproduce the pinned Serializer controls, with a verified PHP and Composer
 autoloader from Serializer 3.3.0:
@@ -65,7 +67,8 @@ cc -std=c17 -O2 -fno-fast-math -Wall -Wextra -Werror tests/research/float32-boun
 | --- | --- |
 | First consumer: accepted Examples `labs/knowledge-lineage`; isolated synthetic two-tenant corpus | PASS scope decision; consumer NOT_RUN |
 | Reuse review: signed release revisions and relevant public APIs above | REVIEW |
-| Accepted ADR-001/002; ADR-003 storage, authority, and numeric semantics | PASS maintainer ADR-003 acceptance; implementation NOT_RUN |
+| Accepted ADR-001/002; ADR-003 storage, authority, and numeric semantics | PASS maintainer ADR-003 acceptance including staged quantization; implementation NOT_RUN |
+| Observed-number API from a signed and admitted Serializer release | BLOCKED; main implementation exists, release 3.3.0 lacks it |
 | AIK code allocation on main | PASS documentary allocation; signed dist registry BLOCKED |
 | Spec §31 library manifest, tools/locks, root configurations, exact dependency admission | NOT_RUN; prepare against accepted scope |
 | Threat model and negative acceptance criteria | REVIEW; runtime evidence NOT_RUN |
@@ -81,7 +84,7 @@ cc -std=c17 -O2 -fno-fast-math -Wall -Wextra -Werror tests/research/float32-boun
 | K1-04 | R02: owner/bypass role, pooled session, missing tenant setting | Refuse session configuration; no stale context during reuse |
 | K1-05 | R02: grant revoked or tombstone committed before materialization | Deny bytes; concurrency test at the chosen linearization point |
 | K1-06 | R03: unknown/mismatched model, revision, dimensions; non-finite, oversized or out-of-range coordinates | Reject before comparison; include positive 1 and 16,000 dimension controls |
-| K1-07 | R03: finite input with non-finite distance, quantization and tied distances | Fail closed; finite exhaustive oracle over stored binary32 and stable tie break |
+| K1-07 | R03: finite input with non-finite distance, quantization and tied distances | Fail closed; verify exact source bounds before rounding, staged binary32 bits via vector_send, canonical storage-only zero, finite exhaustive oracle over stored binary32 and stable tie break |
 | K1-08 | R02/R03: bounded scan, interruption and timeout | Explicit incomplete outcome; no broadened authority/top-k claim |
 | K1-09 | R01/R02: same data under different tenants or changed source digest | No cross-tenant provenance or cache reuse; reauthorize materialization |
 
