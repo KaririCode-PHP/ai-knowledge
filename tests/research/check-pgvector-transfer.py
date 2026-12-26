@@ -34,7 +34,10 @@ elif command == 'verify':
     log = Path(path).read_text()
     require(not re.search(r'\b(?:ERROR|FATAL|PANIC):', log), "database errors")
     require('17.12 (Debian 17.12-0+deb13u1)' in log, 'database version')
-    require('extension_version = "1.0.0"' in log, 'extension version')
+    versions = re.findall(r'\bextension_version = "([^"]*)"', log)
+    require(versions == ["1.0.0"], "extension version")
+    labels = re.findall(r'\btest = "([^"]*)"', log)
+    require(labels == ["TRANSFER", "DOUBLE_ROUNDING", "SABOTAGE"], "test sequence")
     for label, fields in [('TRANSFER', ['total = "2004"', 'mismatches = "0"']), ('DOUBLE_ROUNDING', ['direct = "3f800001"', 'staged = "3f800000"']), ('SABOTAGE', ['mismatches = "1"'])]:
         portion = log.split(f'test = "{label}"')
         require(len(portion) == 2, label)
