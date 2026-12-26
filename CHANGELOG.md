@@ -7,6 +7,10 @@ for released APIs and Conventional Commits.
 
 ### Added
 
+- Record the isolated K1 RLS diagnostic and add strict research-log checks for
+  tenant barriers, revocation and bounded exact ranking; synthetic CI controls
+  do not establish runtime admission.
+
 - Run positive and negative transfer-log oracle controls in CI; do not treat synthetic logs as database evidence.
 
 - Check the ordered K1 diagnostic labels and a single extension version under normal and optimized Python.

@@ -57,3 +57,4 @@ jobs:
           python -m pip check
           python tests/validate_schemas.py
           python tests/research/test-transfer-log.py
+          python tests/research/test-k1-boundaries.py
