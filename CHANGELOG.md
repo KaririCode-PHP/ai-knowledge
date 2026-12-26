@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Adopt the signed and admitted DevKit 1.13.0 with the existing attestation controls; target Specification 4.10.0 without upgrading the retained verification declaration.
+
 - Require the ordered single-user PostgreSQL transfer transcript and its terminal output.
 
 - Reject misleading PostgreSQL version prefixes and trailing garbage on transfer evidence values.

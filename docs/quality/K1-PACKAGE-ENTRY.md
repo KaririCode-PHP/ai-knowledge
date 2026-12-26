@@ -49,8 +49,9 @@ settings (§31.1); inspect the actual implementation before claiming N/A.
 
 Root tool configurations mirror the reviewed PHP package pattern: PHPStan max
 and strict rules, Psalm 1, PER-CS3x0, PHPUnit strict failures, mutation floors
-80/80, and an empty complexity baseline (no exemptions). DevKit 1.12.1 is
-pinned by verified release digest. The Composer `security:preflight` script
+80/80, and an empty complexity baseline (no exemptions). The current admitted DevKit 1.13.0 is
+pinned by verified release provenance and digest; root policy and locks remain
+unchanged. The Composer `security:preflight` script
 runs dependency and secret checks; it is not G6. `composer security` invokes
 `kcode security:scan` and needs the independently approved owner policy and
 provider configurations, their separate digests, the exact candidate revision
