@@ -7,6 +7,8 @@ for released APIs and Conventional Commits.
 
 ### Added
 
+- Run positive and negative transfer-log oracle controls in CI; do not treat synthetic logs as database evidence.
+
 - Check the ordered K1 diagnostic labels and a single extension version under normal and optimized Python.
 
 - Synchronize the package candidate with the accepted quantization study and test lineage bounds in an isolated consumer.
