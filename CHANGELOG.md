@@ -7,6 +7,8 @@ for released APIs and Conventional Commits.
 
 ### Added
 
+- Synchronize the package candidate with the accepted quantization study and test lineage bounds in an isolated consumer.
+
 - Prepare the K1 library manifest, governed toolchain configuration and
   dependency boundary for review. No runtime code or admission is claimed.
 
@@ -24,6 +26,10 @@ for released APIs and Conventional Commits.
   differential lineage controls; no production contract is activated.
 
 ### Changed
+
+- Refine accepted ADR-003 with exact source bounds, explicit binary64-to-binary32
+  quantization and canonical storage transfer. Record the actual pgvector bit
+  diagnostic without claiming runtime or security admission.
 
 - Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
   Specification §17.2 gives to specifications.
