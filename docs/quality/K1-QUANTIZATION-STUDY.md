@@ -76,6 +76,10 @@ Verify the captured output (normal, non-optimized Python execution):
 python3 tests/research/check-pgvector-transfer.py verify /tmp/k1-transfer.log
 ```
 
+The verifier checks the pinned single-user backend banner and version row,
+ordered column metadata and values, row boundaries, and terminal output.
+It rejects extraneous rows and incomplete captures. A structurally complete
+transcript is not proof of origin or an independently verified runtime.
 The verifier is tied to the observed PostgreSQL package and extension
 versions. A different build or protocol requires a separate observed record,
 not relabeling the old one. The production test must fail closed on any

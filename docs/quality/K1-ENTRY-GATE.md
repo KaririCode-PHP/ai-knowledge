@@ -61,6 +61,11 @@ cc -std=c17 -O2 -fno-fast-math -Wall -Wextra -Werror tests/research/float32-boun
 /tmp/k1-float32
 ```
 
+The separate [database-boundary research](K1-DATABASE-BOUNDARIES.md)
+records real synthetic PostgreSQL observations outside the K1 runtime and
+provides executable checks for the captured output. Those observations do not
+remove any package-entry prerequisite or substitute for the planned controls.
+
 ## Entry checklist (no gate relaxed)
 
 | Condition | Status |

@@ -3,8 +3,10 @@
 This repository is in specification-first development. Read the README, the
 component specification and the applicable decisions before implementation.
 
-- Follow [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
-  and ARFA 1.3. Use PHP 8.4+ and validate PHP 8.4 and 8.5.
+- Follow [KaririCode Specification 4.10.0](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e)
+  and ARFA 1.3. Use the admitted DevKit 1.13.0 with the pinned provenance
+  checks in CI. Use PHP 8.4+ and validate PHP 8.4 and 8.5. The target
+  specification is not a new declaration of completed verification.
 - Reuse official KaririCode Contract for shared abstractions. No new runtime
   dependencies or cross-component coupling without justified review.
 - Follow the official exception families: one final class per failure, private

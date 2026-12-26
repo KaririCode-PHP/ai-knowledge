@@ -6,7 +6,7 @@
 [![Status](https://img.shields.io/badge/status-specification%20draft-orange)](#limits)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.9.0-blue)](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
+[![Spec](https://img.shields.io/badge/Spec-4.10.0%20target-blue)](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e)
 
 Tenant-scoped retrieval, versioned provenance and explicit citation support for the KaririCode AI ecosystem.
 
@@ -42,7 +42,7 @@ The proposed component defines the following capabilities:
 ## Requirements
 
 - PHP ^8.4 for the planned implementation and local DevKit checks.
-- [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
+- [KaririCode Specification 4.10.0](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
 - [KaririCode Contract](https://github.com/KaririCode-PHP/contract) for applicable shared abstractions.
 - Python 3.10+ for specification fixtures only; no production dependency is introduced.
 
@@ -56,9 +56,9 @@ git clone https://github.com/KaririCode-PHP/ai-knowledge.git
 cd ai-knowledge
 ```
 
-While the initial proposal is under review, check out its pull request branch
-to access the draft files. The Composer manifest identifies the specification project for local tooling;
-it deliberately exports no runtime namespace.
+The K1 package preparation defines the intended PSR-4 namespace and locks
+the reviewed KaririCode dependencies. It contains no runtime implementation
+and is not available as a released package.
 
 ## Usage
 
@@ -103,7 +103,7 @@ mandatory dependencies on them.
 
 | Standard | Status |
 | --- | --- |
-| Specification 4.9.0 | Design baseline; runtime admission pending |
+| Specification 4.10.0 | Current target; previous 4.9.0 manifest declaration retained pending verification; runtime admission pending |
 | ARFA 1.3 | No level declared |
 | ASVS 5.0 | No level declared |
 | Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
@@ -134,8 +134,10 @@ kcode --no-docker security
 python3 tests/validate_schemas.py
 ```
 
-The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
-8.4 and 8.5. Full runtime gates apply when implementation begins.
+The [CI workflow](.github/workflows/ci.yml) verifies the draft checks on PHP
+8.4 and 8.5. The [K1 package-entry record](docs/quality/K1-PACKAGE-ENTRY.md)
+separates configuration checks from runtime, independent security and
+release admission. Full runtime gates apply when implementation begins.
 
 ## Documentation
 

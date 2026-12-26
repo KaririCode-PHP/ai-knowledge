@@ -5,7 +5,28 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Adopt the signed and admitted DevKit 1.13.0 with the existing attestation controls; target Specification 4.10.0 without upgrading the retained verification declaration.
+
+- Require the ordered single-user PostgreSQL transfer transcript and its terminal output.
+
+- Reject misleading PostgreSQL version prefixes and trailing garbage on transfer evidence values.
+
+- Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
+
 ### Added
+
+- Record the isolated K1 RLS diagnostic and add strict research-log checks for
+  tenant barriers, revocation and bounded exact ranking; synthetic CI controls
+  do not establish runtime admission.
+
+- Run positive and negative transfer-log oracle controls in CI; do not treat synthetic logs as database evidence.
+
+- Check the ordered K1 diagnostic labels and a single extension version under normal and optimized Python.
+
+- Synchronize the package candidate with the accepted quantization study and test lineage bounds in an isolated consumer.
+
+- Prepare the K1 library manifest, governed toolchain configuration and
+  dependency boundary for review. No runtime code or admission is claimed.
 
 - Accept the K1 storage domain, isolated retrieval consumer, threat model and
   entry gate with reproducible numeric boundary diagnostics. Runtime admission

@@ -1,8 +1,11 @@
 # Admission plan
 
-Normative baseline: Specification 4.9.0 (§§8, 17, 19, 24, 29–32), ARFA 1.3,
-OWASP ASVS 5.0. The archived draft's 4.8.1 label was corrected against the
-pinned Specification revision. This is a plan, not a release quality record.
+Current normative target: Specification 4.10.0 (§§8, 17, 19, 24, 29–32),
+ARFA 1.3 and OWASP ASVS 5.0. The previous manifest declaration remains 4.9.0
+pending verification of the newer target. This is a plan, not a release quality
+record. E-097 governs the separate portal scope, not this PHP component. E-098
+permits an explicitly selected, admitted OpenGrep backend; this change supplies
+no owner G6 policy, does not select a scanner or relax the existing gates.
 
 | Gate | Required runtime outcome | Current scope |
 | --- | --- | --- |
@@ -13,6 +16,33 @@ pinned Specification revision. This is a plan, not a release quality record.
 | Security | Official security scan and secret scan; applicable ASVS evidence | Runtime security NOT_RUN; document secret scan separately |
 | Architecture | ARFA level reviewer and behavioral evidence, fail-closed admission | NOT_RUN; level not declared |
 | Supply chain | Pinned tools/locks; verified PHAR; read-only CI; SHA-pinned actions; dependency audit, SBOM, admitted artifact provenance and signed tag | NOT_RUN; no runtime dependencies or release yet; draft CI pending |
+
+## Development CI provenance
+
+The development workflow verifies the admitted DevKit 1.13.0 PHAR before
+executing it: the versioned signed tag object, exact source commit, PHAR and
+bundle digests, and the build attestation restricted to the official DevKit
+main-branch CI workflow and GitHub-hosted runners. It uses a GitHub CLI 2.108.0
+Linux amd64 archive pinned to the SHA-256 published in the official release
+asset metadata, not an ambient verifier. The archive digest is the reviewed
+bootstrap trust input, not a separate affirmation of CLI artifact attestation.
+The [official DevKit release documentation](https://github.com/KaririCode-PHP/devkit/blob/bc3bd674e5ec4aa685ead489cbe4174bf8d12015/docs/RELEASES.md)
+explains the consumer verification process. Runtime and DevKit dependency
+locks and the existing development gates remain unchanged.
+
+The adopted toolchain embeds Specification 4.10.0. The development
+workflow verifies the exact published tag, source commit and PHAR and
+attestation bundle digests. This strengthens engineering-tool provenance only.
+It neither admits the component nor declares an ARFA/ASVS level, supplies the
+independent G6 owner policy, or upgrades the retained 4.9.0 verification
+declaration. The version warning remains explicit until verification is
+completed.
+
+The conformance test checks the CI bootstrap structure only. It is not a
+runtime test or evidence of K1 adapter admission. Full `kcode quality`
+remains failed on the research script until its unavailable Serializer
+`StrictJsonReader::readObserved()` dependency and residual static-analysis
+findings are resolved. The provenance-only change does not suppress that gate.
 
 Prior to runtime code, configure the component's Composer manifest, root
 tool configurations, committed lockfiles and actual DevKit scripts per §31.

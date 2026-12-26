@@ -28,10 +28,10 @@ chunk indexes or embedding dimensions rounded to integers. The fixture parser
 now preserves exact decimal values, retaining the finite-range guard; exact
 integral JSON numbers remain valid under Draft 2020-12.
 
-The current workflow pins DevKit 1.12.1 (SHA-256
+At the date of this regression, the workflow pinned DevKit 1.12.1 (SHA-256
 `e7c564952a0228fef8ac0a44e822c047ee2dce76ae76c5fa28a7df16475c42b2`).
 That artifact's bundled specification checker is 4.8.1; the normative design
-baseline remains 4.9.0. Fixture tests are not an independent admission verdict,
+baseline was 4.9.0. Fixture tests are not an independent admission verdict,
 and the production serialization or runtime numeric policy remains NOT_RUN.
 
 ## Unicode fixture regression (2026-12-25)
@@ -47,3 +47,14 @@ accepted and produce identical source-reference bytes (KNOW-NEG-11).
 This applies the interoperability constraint discussed in
 [RFC 8259 §8.2](https://www.rfc-editor.org/rfc/rfc8259.html#section-8.2);
 it is not a claim of full I-JSON conformance or runtime admission.
+
+## Engineering toolchain adoption (2026-12-26)
+
+The development workflow pins the published, admitted DevKit 1.13.0
+(SHA-256 `5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed`).
+The embedded rule set is Specification 4.10.0; the current specification
+target is aligned with it, while the older 4.9.0 manifest verification
+declaration remains unchanged pending full verification. Existing admission
+blockers (unreleased Serializer observed-number dependency, Exception registry,
+owner G6 policy, undeclared ARFA/ASVS and runtime evidence) remain in force.
+The CI pin update does not change the dependency locks or gate thresholds.
