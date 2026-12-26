@@ -1,7 +1,7 @@
 {
     "name": "kariricode/ai-knowledge",
-    "description": "Draft specifications for KaririCode\\AI\\Knowledge (no runtime implementation).",
-    "type": "project",
+    "description": "Tenant-scoped retrieval, versioned provenance and explicit citation support for KaririCode AI (K1 package preparation; no runtime API yet).",
+    "type": "library",
     "license": "MIT",
     "homepage": "https://kariricode.org/",
     "support": {
@@ -9,10 +9,89 @@
         "source": "https://github.com/KaririCode-PHP/ai-knowledge"
     },
     "require": {
-        "php": "^8.4"
+        "php": "^8.4",
+        "kariricode/contract": "^2.17.2",
+        "kariricode/exception": "^2.2.2",
+        "kariricode/serializer": "^3.3.0"
     },
     "scripts": {
-        "docs:lint": "kcode docs:lint",
-        "security:secrets": "kcode secret:scan"
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-cache --show-info=false",
+        "complexity": "kcode complexity src tools/complexity-baseline.json",
+        "perf-audit": "kcode perf:audit",
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit",
+        "test-integration": "kcode test --testsuite=integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "test-fail-closed": "kcode test --group=fail-closed",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+        ],
+        "docs-check": [
+            "kcode --no-docker docs:verify",
+            "kcode --no-docker docs:lint",
+            "kcode --no-docker docs:references",
+            "kcode --no-docker docs:examples:run"
+        ],
+        "security": "kcode security:scan",
+        "sbom": "kcode sbom sbom.cdx.json",
+        "check": [
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@perf-audit",
+            "@test",
+            "@mutation",
+            "@docs-check"
+        ],
+        "security:preflight": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "kcode secret:scan --self-test",
+            "kcode secret:scan"
+        ]
+    },
+    "authors": [
+        {
+            "name": "Walmir Silva",
+            "email": "walmir.silva@kariricode.org",
+            "homepage": "https://kariricode.org",
+            "role": "Lead Architect"
+        }
+    ],
+    "keywords": [
+        "kariricode",
+        "ai",
+        "knowledge",
+        "retrieval",
+        "provenance"
+    ],
+    "autoload": {
+        "psr-4": {
+            "KaririCode\\AI\\Knowledge\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KaririCode\\AI\\Knowledge\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "extra": {
+        "kariricode": {
+            "spec": "4.9.0",
+            "error-code-range": "AIK 5900–5999"
+        }
     }
 }

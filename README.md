@@ -56,9 +56,9 @@ git clone https://github.com/KaririCode-PHP/ai-knowledge.git
 cd ai-knowledge
 ```
 
-While the initial proposal is under review, check out its pull request branch
-to access the draft files. The Composer manifest identifies the specification project for local tooling;
-it deliberately exports no runtime namespace.
+The K1 package preparation defines the intended PSR-4 namespace and locks
+the reviewed KaririCode dependencies. It contains no runtime implementation
+and is not available as a released package.
 
 ## Usage
 
@@ -134,8 +134,10 @@ kcode --no-docker security
 python3 tests/validate_schemas.py
 ```
 
-The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
-8.4 and 8.5. Full runtime gates apply when implementation begins.
+The [CI workflow](.github/workflows/ci.yml) verifies the draft checks on PHP
+8.4 and 8.5. The [K1 package-entry record](docs/quality/K1-PACKAGE-ENTRY.md)
+separates configuration checks from runtime, independent security and
+release admission. Full runtime gates apply when implementation begins.
 
 ## Documentation
 

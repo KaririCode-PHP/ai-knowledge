@@ -7,6 +7,9 @@ for released APIs and Conventional Commits.
 
 ### Added
 
+- Prepare the K1 library manifest, governed toolchain configuration and
+  dependency boundary for review. No runtime code or admission is claimed.
+
 - Accept the K1 storage domain, isolated retrieval consumer, threat model and
   entry gate with reproducible numeric boundary diagnostics. Runtime admission
   remains pending.
