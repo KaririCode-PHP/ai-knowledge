@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
+
 ### Added
 
 - Record the isolated K1 RLS diagnostic and add strict research-log checks for
