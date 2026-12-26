@@ -33,10 +33,10 @@ if command == 'generate':
 elif command == 'verify':
     log = Path(path).read_text()
     require(not re.search(r'\b(?:ERROR|FATAL|PANIC):', log), "database errors")
-    require('17.12 (Debian 17.12-0+deb13u1)' in log, 'database version')
-    versions = re.findall(r'\bextension_version = "([^"]*)"', log)
+    require(re.search(r'(?<![\w.])17\.12 \(Debian 17\.12-0\+deb13u1\)', log), 'database version')
+    versions = re.findall(r'\bextension_version = "([^"\r\n]*)"(?=\s|$)', log)
     require(versions == ["1.0.0"], "extension version")
-    labels = re.findall(r'\btest = "([^"]*)"', log)
+    labels = re.findall(r'\btest = "([^"\r\n]*)"(?=\s|$)', log)
     require(labels == ["TRANSFER", "DOUBLE_ROUNDING", "SABOTAGE"], "test sequence")
     for label, fields in [('TRANSFER', ['total = "2004"', 'mismatches = "0"']), ('DOUBLE_ROUNDING', ['direct = "3f800001"', 'staged = "3f800000"']), ('SABOTAGE', ['mismatches = "1"'])]:
         portion = log.split(f'test = "{label}"')
@@ -44,7 +44,7 @@ elif command == 'verify':
         for field in fields:
             section = portion[1].split('backend>', 1)[0].split('test = "', 1)[0]
             key, expected = field.split(' = ')
-            values = re.findall(r'\b' + re.escape(key) + r' = ("[^"]*")', section)
+            values = re.findall(r'\b' + re.escape(key) + r' = ("[^"\r\n]*")(?=\s|$)', section)
             require(values == [expected], (label, field))
     print('PASS: 2004 actual vector_send bit patterns; direct rounding divergence reproduced; altered expectation detected.')
 else:

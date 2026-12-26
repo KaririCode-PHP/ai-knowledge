@@ -39,6 +39,8 @@ backend>
     log.write_text(example)
     check(pg, "verify", log, valid=True)
     for bad in ("", example + "ERROR: abort", example.split("backend>")[0],
+                example.replace("17.12 (", "117.12 ("),
+                example.replace('total = "2004"', 'total = "2004"junk'),
                 example.replace("2004", "2003"), example.replace("1.0.0", "0.8.0"),
                 example.replace("3f800001", "3f800000"), example + example,
                 example + 'extension_version = "0.8.0"',
@@ -49,4 +51,4 @@ backend>
         log.write_text(bad)
         check(pg, "verify", log)
 
-print("PASS synthetic positive and 12 negative transfer logs in normal and optimized Python")
+print("PASS synthetic positive and 14 negative transfer logs in normal and optimized Python")
