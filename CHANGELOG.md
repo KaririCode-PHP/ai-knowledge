@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Require the ordered single-user PostgreSQL transfer transcript and its terminal output.
+
 - Reject misleading PostgreSQL version prefixes and trailing garbage on transfer evidence values.
 
 - Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
