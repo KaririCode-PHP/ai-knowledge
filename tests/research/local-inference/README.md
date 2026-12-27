@@ -8,7 +8,7 @@ tools, billable dispatch, or runtime admission are involved.
 
 Place the four worktrees in sibling directories named ai-knowledge,
 ai-platform, ai-agent and mcp. Install locked Composer dependencies including
-development dependencies in ai-platform. The experiment loads the existing
+development dependencies in ai-platform and mcp. The experiment loads the existing
 Agent SQLite proof fixtures and MCP codec from source. Run on Linux x86-64
 with PHP 8.4, PDO SQLite, mbstring, Python 3.10+, GNU timeout and psql 17.
 Use the official checksummed DevKit for each repository's separate gates.
@@ -43,8 +43,22 @@ concurrency safety. This does not produce embeddings or restore domain objects.
 The grammar restricts the output to a number field without specifying 42.
 The host knows the expected answer and checks it independently. It owns the
 tool name and verifies the structured number before creating the MCP request.
-The MCP reader and digest are exercised in process. No MCP server is started.
+The MCP Desk fixture runs McpServer with disposable streams in process.
+The typed find_invoice handler must return invoice 42 with the expected
+total. Revoke its permission and repeat the same request. The handler must
+have run exactly once. This is a read-only tool, independent of the Agent
+counter below. It does not demonstrate transport supervision or HTTP.
 The Agent fixture uses a synthetic clock, identity and local cooperative
 counter. A new connection must observe replay and conflicting reuse. One
 reservation remains held for unknown cost. This is a successful trace, not
 a general exactly-once claim or a transaction spanning the four components.
+
+
+## Tested development inputs
+
+The local test used ai-platform a5a8ce0, ai-agent 9322abd and mcp af7479c,
+PHP 8.4.27, PostgreSQL 17.12 and pgvector 1.0.0. The model runs on CPU.
+Expected output includes one inference, one authorized read, a denied
+retry, one synthetic effect, one replay, one conflicting key and a hold
+of 60 synthetic micro-units. No actual fee is inferred from the hold.
+This opt-in test is separate from the Knowledge draft CI.

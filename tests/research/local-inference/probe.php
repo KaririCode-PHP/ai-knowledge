@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 // Standalone synthetic consumer. No secrets or production addresses.
+use KaririCode\AI\Agent\Invocation\AuthorizationBinding;
+use KaririCode\AI\Agent\Invocation\InvocationCheckpoint;
+use KaririCode\AI\Agent\Invocation\InvocationTarget;
 use KaririCode\AI\Agent\Lifecycle\InvocationObservation;
 use KaririCode\AI\Agent\Tests\Support\Checkpoint\CheckpointFixture;
 use KaririCode\AI\Agent\Tests\Support\Checkpoint\DatabaseCheckpointProofStore;
@@ -29,6 +32,8 @@ use KaririCode\AI\Platform\Schema\ObjectSchema;
 use KaririCode\Mcp\Core\Codec\MessageReader;
 use KaririCode\Mcp\Core\Codec\Request;
 use KaririCode\Mcp\Core\RequestDigest;
+use KaririCode\Mcp\Tests\Support\Caller;
+use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\ValueObject\JsonObject;
 
@@ -43,7 +48,7 @@ $root = dirname(__DIR__, 4);
 $loader = require $root . '/ai-platform/vendor/autoload.php';
 $loader->addPsr4('KaririCode\\AI\\Agent\\Tests\\', $root . '/ai-agent/tests');
 $loader->addPsr4('KaririCode\\AI\\Agent\\', $root . '/ai-agent/src');
-$loader->addPsr4('KaririCode\\Mcp\\', $root . '/mcp/src');
+require $root . '/mcp/vendor/autoload.php';
 $source = trim((string) fgets(STDIN));
 verify($source === 'Invoice 42 is paid.', 'Unexpected synthetic source');
 $provider = new class ($argv[1], $argv[2]) implements ChatProvider {
@@ -111,31 +116,45 @@ try {
         verify($store->apply('tenant-a', BudgetEntry::hold($reservation)) === BudgetDecision::Apply, 'Unknown cost');
     }
     verify($result->value?->fields === ['number' => 42], 'Unverified output');
-    $wire = CanonicalJson::of(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
-        'params' => ['name' => 'tool.read', 'arguments' => $result->value->fields]]);
+    $desk = new Desk(Caller::of('actor-a', 'tenant-a'));
+    $desk->pdo->prepare('INSERT INTO invoices (id,tenant,customer,total) VALUES (?,?,?,?)')
+        ->execute([42, 'tenant-a', 'synthetic', 17]);
+    $wire = Desk::line('find_invoice', CanonicalJson::of(['id' => $result->value->fields['number']]));
     $reader = new MessageReader();
     $call = $reader->read($wire);
     verify($call instanceof Request && $call->method === 'tools/call', 'MCP request');
-    verify(!($reader->read(str_replace('"number":42', '"number":42,"number":99', $wire)) instanceof Request), 'Ambiguous arguments');
+    verify(!($reader->read(str_replace('"id":42', '"id":42,"id":99', $wire)) instanceof Request), 'Ambiguous arguments');
     $digest = RequestDigest::of($call->params->members['name'], $call->params->members['arguments']);
-    $record = $fixture->record(digest: $digest);
+    $bind = static function (string $hash) use ($fixture): InvocationCheckpoint {
+        $target = InvocationTarget::fromDigest(action: 'read', resource: 'invoice/42', tool: 'find_invoice', argumentsDigest: $hash);
+        $binding = AuthorizationBinding::capture(context: $fixture->context, target: $target, expiresAt: new DateTimeImmutable('@100'), at: $fixture->at);
+
+        return InvocationCheckpoint::proposed($fixture->record()->identity, $binding);
+    };
+    $record = $bind($digest);
     $checkpoints = new DatabaseCheckpointProofStore($db->open(), $fixture->context);
     verify($checkpoints->register($record, $fixture->at) === ProofOutcome::Inserted, 'Register');
     foreach ([InvocationObservation::AuthorizationVerified, InvocationObservation::DispatchIntentCommitted] as $event) {
         verify($checkpoints->compareAndSwap(checkpoint: $record, expected: $record->revision, observation: $event, at: $fixture->at) === ProofOutcome::Saved, 'CAS');
         $record = $fixture->transition($record, $event);
     }
+    verify($record->binding->matchesContext(context: $fixture->context, target: $record->binding->target, at: $fixture->at), 'Binding expired');
+    $answer = $desk->say($wire);
+    verify($answer->isAnswer() && $answer->at('result', 'structuredContent', 'id') === 42, 'Server response');
+    verify($answer->at('result', 'structuredContent', 'total') === 17, 'Unexpected record');
+    $desk->rights->revoke('find_invoice');
+    verify(!$desk->say($wire)->isAnswer() && $desk->findInvoice->runs === 1, 'Revocation must precede a repeated handler');
     foreach ([ProofOutcome::Delivered, ProofOutcome::Replayed] as $expected) {
         $outbox = new DatabaseOutboxProofStore($db->open(), $fixture->context);
         verify($outbox->deliver($record, $fixture->at) === $expected, 'Cooperative delivery');
     }
     $restart = new DatabaseCheckpointProofStore($db->open(), $fixture->context);
-    verify($restart->register($fixture->record(digest: $digest), $fixture->at) === ProofOutcome::Replayed, 'Replay');
-    verify($restart->register($fixture->record(digest: str_repeat('f', 64)), $fixture->at) === ProofOutcome::Conflict, 'Conflicting replay');
+    verify($restart->register($bind($digest), $fixture->at) === ProofOutcome::Replayed, 'Replay');
+    verify($restart->register($bind(str_repeat('f', 64)), $fixture->at) === ProofOutcome::Conflict, 'Conflicting replay');
     verify((new DatabaseBudgetStore($db->open()))->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Replay, 'Reservation replay');
     verify($provider->calls === 1 && $connection->executeQuery('SELECT effect_count FROM kc_ai_effect_proof')->fetchFirstColumn() === [1], 'Effect count');
     verify($connection->executeQuery('SELECT reserved_micros FROM kc_ai_budget')->fetchFirstColumn() === [60], 'Persistent hold');
-    echo "PASS invoice=42 inference=1 synthetic_effect=1 replay=1 conflict=1 held_micros=60\n";
+    echo "PASS invoice=42 inference=1 mcp_read=1 revoked_retry=denied synthetic_effect=1 replay=1 conflict=1 held_micros=60\n";
 } finally {
     $db->remove();
 }

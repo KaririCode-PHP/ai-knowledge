@@ -5,7 +5,7 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
-- Add an opt-in local inference experiment with isolated vector retrieval, bounded output and cooperative replay.
+- Add an opt-in local inference experiment with isolated vector retrieval, bounded output, an in-process MCP read, revocation and cooperative replay.
 
 - Adopt the signed and admitted DevKit 1.13.0 with the existing attestation controls; target Specification 4.10.0 without upgrading the retained verification declaration.
 
