@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+// Standalone synthetic consumer. No secrets or production addresses.
+use KaririCode\AI\Agent\Lifecycle\InvocationObservation;
+use KaririCode\AI\Agent\Tests\Support\Checkpoint\CheckpointFixture;
+use KaririCode\AI\Agent\Tests\Support\Checkpoint\DatabaseCheckpointProofStore;
+use KaririCode\AI\Agent\Tests\Support\Checkpoint\DatabaseOutboxProofStore;
+use KaririCode\AI\Agent\Tests\Support\Checkpoint\ProofConnection;
+use KaririCode\AI\Agent\Tests\Support\Checkpoint\ProofOutcome;
+use KaririCode\AI\Platform\Budget\BudgetDecision;
+use KaririCode\AI\Platform\Budget\BudgetEntry;
+use KaririCode\AI\Platform\Budget\BudgetScope;
+use KaririCode\AI\Platform\Budget\Reservation;
+use KaririCode\AI\Platform\Chat\BoundedChatModel;
+use KaririCode\AI\Platform\Chat\CapabilitySet;
+use KaririCode\AI\Platform\Chat\ChatCapability;
+use KaririCode\AI\Platform\Chat\ChatRequest;
+use KaririCode\AI\Platform\Chat\StructuredValue;
+use KaririCode\AI\Platform\Contract\ChatProvider;
+use KaririCode\AI\Platform\Contract\SemanticRule;
+use KaririCode\AI\Platform\Integration\Database\DatabaseBudgetStore;
+use KaririCode\AI\Platform\Provider\ProviderOutcome;
+use KaririCode\AI\Platform\Provider\ProviderResponse;
+use KaririCode\AI\Platform\Provider\ResponsePolicy;
+use KaririCode\AI\Platform\Schema\IntegerSchema;
+use KaririCode\AI\Platform\Schema\ObjectSchema;
+use KaririCode\Mcp\Core\Codec\MessageReader;
+use KaririCode\Mcp\Core\Codec\Request;
+use KaririCode\Mcp\Core\RequestDigest;
+use KaririCode\Serializer\Core\CanonicalJson;
+use KaririCode\Serializer\ValueObject\JsonObject;
+
+function verify(bool $ok, string $stage): void
+{
+    if (!$ok) {
+        throw new RuntimeException($stage);
+    }
+}
+
+$root = dirname(__DIR__, 4);
+$loader = require $root . '/ai-platform/vendor/autoload.php';
+$loader->addPsr4('KaririCode\\AI\\Agent\\Tests\\', $root . '/ai-agent/tests');
+$loader->addPsr4('KaririCode\\AI\\Agent\\', $root . '/ai-agent/src');
+$loader->addPsr4('KaririCode\\Mcp\\', $root . '/mcp/src');
+$source = trim((string) fgets(STDIN));
+verify($source === 'Invoice 42 is paid.', 'Unexpected synthetic source');
+$provider = new class ($argv[1], $argv[2]) implements ChatProvider {
+    public int $calls = 0;
+
+    public function __construct(private string $cli, private string $weights) {}
+
+    public function capabilities(): CapabilitySet
+    {
+        return new CapabilitySet(ChatCapability::StructuredResponse);
+    }
+
+    public function complete(ChatRequest $request): ProviderResponse
+    {
+        ++$this->calls;
+        $prompt = "<|im_start|>user\n" . $request->prompt . "<|im_end|>\n<|im_start|>assistant\n";
+        $cmd = ['timeout', '-k', '2', '30', $this->cli, '-m', $this->weights, '-t', '3', '-c', '512', '-n', '32',
+            '--temp', '0', '--seed', '1', '--no-display-prompt', '-no-cnv', '-p', $prompt,
+            '--grammar', 'root ::= "{\\"number\\":" [0-9]+ "}"'];
+        $child = proc_open(
+            $cmd,
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes,
+            null,
+            ['PATH' => getenv('PATH'), 'LD_LIBRARY_PATH' => getenv('LD_LIBRARY_PATH') ?: ''],
+        );
+        verify(is_resource($child), 'Local provider startup');
+        $raw = stream_get_contents($pipes[1], 513);
+        fclose($pipes[1]);
+        verify(proc_close($child) === 0 && is_string($raw) && strlen($raw) <= 512, 'Local process');
+        $raw = trim($raw);
+        $end = ' [end of text]';
+        verify(str_ends_with($raw, $end), 'Missing terminal marker');
+
+        return new ProviderResponse(provider: 'qwen-local', revision: 'b6000', outcome: ProviderOutcome::Completed, body: substr($raw, 0, -strlen($end)));
+    }
+};
+$rule = new class implements SemanticRule {
+    public function accepts(StructuredValue $value): bool
+    {
+        return $value->fields === ['number' => 42];
+    }
+};
+verify(!$rule->accepts(StructuredValue::fromDecoded(new JsonObject(['number' => 99]))), 'Foreign evidence');
+$model = new BoundedChatModel(provider: $provider, policy: new ResponsePolicy(provider: 'qwen-local', revision: 'b6000', maxBytes: 128, maxDepth: 2), semantics: $rule);
+$db = ProofConnection::sqlite();
+try {
+    $db->provision();
+    $connection = $db->open();
+    $connection->executeStatement(file_get_contents($root . '/ai-platform/resources/database/budget.sql'));
+    $connection->executeStatement('INSERT INTO kc_ai_budget (tenant_id,currency,price_revision,limit_micros) VALUES (?,?,?,?)', ['tenant-a','USD','synthetic',60]);
+    $fixture = new CheckpointFixture();
+    $scope = new BudgetScope(tenant: 'tenant-a', currency: 'USD', priceRevision: 'synthetic');
+    $reservation = Reservation::create(scope: $scope, id: 'attempt-inv-1', invocation: 'inv-1', ceiling: 60);
+    $store = new DatabaseBudgetStore($connection);
+    verify($store->apply('tenant-b', BudgetEntry::reserve($reservation)) === BudgetDecision::Denied, 'Foreign budget');
+    verify($store->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Apply, 'Reservation');
+    try {
+        $result = $model->chat(new ChatRequest(
+            prompt: $source . ' Return a JSON object with the numeric invoice number as key number.',
+            capability: ChatCapability::StructuredResponse,
+            schema: new ObjectSchema(['number' => new IntegerSchema(minimum: 1, maximum: 999)]),
+        ));
+    } finally {
+        verify($store->apply('tenant-a', BudgetEntry::hold($reservation)) === BudgetDecision::Apply, 'Unknown cost');
+    }
+    verify($result->value?->fields === ['number' => 42], 'Unverified output');
+    $wire = CanonicalJson::of(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+        'params' => ['name' => 'tool.read', 'arguments' => $result->value->fields]]);
+    $reader = new MessageReader();
+    $call = $reader->read($wire);
+    verify($call instanceof Request && $call->method === 'tools/call', 'MCP request');
+    verify(!($reader->read(str_replace('"number":42', '"number":42,"number":99', $wire)) instanceof Request), 'Ambiguous arguments');
+    $digest = RequestDigest::of($call->params->members['name'], $call->params->members['arguments']);
+    $record = $fixture->record(digest: $digest);
+    $checkpoints = new DatabaseCheckpointProofStore($db->open(), $fixture->context);
+    verify($checkpoints->register($record, $fixture->at) === ProofOutcome::Inserted, 'Register');
+    foreach ([InvocationObservation::AuthorizationVerified, InvocationObservation::DispatchIntentCommitted] as $event) {
+        verify($checkpoints->compareAndSwap(checkpoint: $record, expected: $record->revision, observation: $event, at: $fixture->at) === ProofOutcome::Saved, 'CAS');
+        $record = $fixture->transition($record, $event);
+    }
+    foreach ([ProofOutcome::Delivered, ProofOutcome::Replayed] as $expected) {
+        $outbox = new DatabaseOutboxProofStore($db->open(), $fixture->context);
+        verify($outbox->deliver($record, $fixture->at) === $expected, 'Cooperative delivery');
+    }
+    $restart = new DatabaseCheckpointProofStore($db->open(), $fixture->context);
+    verify($restart->register($fixture->record(digest: $digest), $fixture->at) === ProofOutcome::Replayed, 'Replay');
+    verify($restart->register($fixture->record(digest: str_repeat('f', 64)), $fixture->at) === ProofOutcome::Conflict, 'Conflicting replay');
+    verify((new DatabaseBudgetStore($db->open()))->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Replay, 'Reservation replay');
+    verify($provider->calls === 1 && $connection->executeQuery('SELECT effect_count FROM kc_ai_effect_proof')->fetchFirstColumn() === [1], 'Effect count');
+    verify($connection->executeQuery('SELECT reserved_micros FROM kc_ai_budget')->fetchFirstColumn() === [60], 'Persistent hold');
+    echo "PASS invoice=42 inference=1 synthetic_effect=1 replay=1 conflict=1 held_micros=60\n";
+} finally {
+    $db->remove();
+}
