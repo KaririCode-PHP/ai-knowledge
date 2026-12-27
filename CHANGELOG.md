@@ -43,6 +43,10 @@ for released APIs and Conventional Commits.
 
 ### Changed
 
+- Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
+  cognitive complexity checks without weakening the existing thresholds.
+  Remove the abandoned cognitive complexity tool from the engineering lock.
+
 - Refine accepted ADR-003 with exact source bounds, explicit binary64-to-binary32
   quantization and canonical storage transfer. Record the actual pgvector bit
   diagnostic without claiming runtime or security admission.
