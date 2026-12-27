@@ -88,8 +88,11 @@ production code or a source of authority.
 
 ## Remaining boundaries
 
-- Signed, admitted Serializer release exposing the observed-number API and
-  signed registry-bearing Exception release remain prerequisites.
+- The signed Serializer 4.0.0 dependency is now locked. PHP 8.4.29
+  reproduction of all 2,004 transfer rows and independent C comparison
+  passed with the identical previously recorded digest. PHP 8.5 rerun
+  remains pending. The signed registry-bearing Exception prerequisite
+  remains open.
 - Full range, score, ordering and dimension tests on the actual adapter,
   ordinary authenticated sessions with independent tenant/RLS controls,
   transaction reuse, concurrent revocation, tombstones and scan budgets are

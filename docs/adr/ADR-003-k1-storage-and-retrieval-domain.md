@@ -73,9 +73,9 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
 - The accepted lineage encoding is unchanged; before persistence, the adapter
   adds a separate exact storage check. Values accepted by shape validation
   can still fail K1 storage admission.
-- Published Serializer 3.3.0 does not expose the required observed-number API.
-  The integrated main implementation is not a released dependency; runtime
-  adoption requires an admitted release.
+- At acceptance, published Serializer 3.3.0 did not expose the required
+  observed-number API. As of 2026-12-27, the admitted signed Serializer
+  4.0.0 release supplies that API and is locked by this component.
 - K1 requires reproducible PostgreSQL/pgvector tests of range, rounding,
   score overflow, tenant predicates and RLS including connection reuse,
   revocation and tombstone races, and incomplete scan outcomes.

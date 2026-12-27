@@ -39,10 +39,14 @@ declaration. The version warning remains explicit until verification is
 completed.
 
 The conformance test checks the CI bootstrap structure only. It is not a
-runtime test or evidence of K1 adapter admission. Full `kcode quality`
-remains failed on the research script until its unavailable Serializer
-`StrictJsonReader::readObserved()` dependency and residual static-analysis
-findings are resolved. The provenance-only change does not suppress that gate.
+runtime test or evidence of K1 adapter admission. The provenance-only change did not suppress the full `kcode quality` gate.
+The 2026-12-27 signed Serializer 4.0.0 dependency refresh closes the missing
+`StrictJsonReader::readObserved()` prerequisite and corrects the numeric
+research harness static findings. The full quality gate is still blocked by
+separate cross-project local-inference research scripts referring to
+unpublished AI Platform, AI Agent and MCP runtime APIs, which are not
+declared Knowledge dependencies. No analysis-path exclusion or additional
+runtime dependency was introduced. See [K1 entry gate](K1-ENTRY-GATE.md).
 
 Prior to runtime code, configure the component's Composer manifest, root
 tool configurations, committed lockfiles and actual DevKit scripts per §31.

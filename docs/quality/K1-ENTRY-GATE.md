@@ -13,7 +13,7 @@ lock and all relevant evidence at runtime entry.
 
 | Component | Published revision (commit) | Reuse and boundary |
 | --- | --- | --- |
-| Serializer 3.3.0 | `0e0b60c4c934fe565af17bbe3b0ccec122b3ac6b` | StrictJsonReader, CanonicalJson; no second parser or canonicalizer |
+| Serializer 4.0.0 | `79e23991f282210ec2df4ce9e0bc408f0bdffc75` | Signed release; locked observed-number API, StrictJsonReader and CanonicalJson |
 | Contract 2.17.2 | `4a3263ef4f2353ec5f5e23020032aa49c144fd51` | Security Identity and official exception interfaces; no duplicate shared contract |
 | Exception 2.2.2 | `968966f8e5256bf7da01eb15bcd453126c6d57b2` | Official exception families and named factories; installed registry predates AIK allocation |
 | Authorization 5.2.1 | `be0d650df9612741ec7c4a4a29f60f4f3304577b` | Package-local Authorizer and AuthorizationContext accepting Contract Identity; consumer integration adapter, no duplicate authorization engine |
@@ -73,11 +73,23 @@ remove any package-entry prerequisite or substitute for the planned controls.
 | First consumer: accepted Examples `labs/knowledge-lineage`; isolated synthetic two-tenant corpus | PASS scope decision; consumer NOT_RUN |
 | Reuse review: signed release revisions and relevant public APIs above | REVIEW |
 | Accepted ADR-001/002; ADR-003 storage, authority, and numeric semantics | PASS maintainer ADR-003 acceptance including staged quantization; implementation NOT_RUN |
-| Observed-number API from a signed and admitted Serializer release | BLOCKED; main implementation exists, release 3.3.0 lacks it |
+| Observed-number API from a signed and admitted Serializer release | PASS dependency entry: 4.0.0 locked; 2,004 transfer patterns and exact-bound conformance controls reproduced |
 | AIK code allocation on main | PASS documentary allocation; signed dist registry BLOCKED |
 | Spec §31 library manifest, tools/locks, root configurations, exact dependency admission | NOT_RUN; prepare against accepted scope |
 | Threat model and negative acceptance criteria | REVIEW; runtime evidence NOT_RUN |
 | Runtime source, applicable quality/security/performance, ARFA/ASVS and independent admission | NOT_RUN |
+
+## Signed dependency refresh — 2026-12-27
+
+The [signed Serializer 4.0.0 release][serializer-release] now provides the
+required observed-number API. Composer resolved exactly 4.0.0 from the
+published distribution; Contract 2.17.2 and Exception 2.2.2 remain unchanged.
+PHP 8.4.29 produced 2,004 staged transfer rows with the original SHA-256
+`8aee5895e1241fdfa763a3b5552307eb280b2f606e23b97909d9b8b272cb1d49`;
+the independent C oracle matched all 2,004. Dependency conformance tests
+verify an exact out-of-bound numeric source and staged midpoint rounding
+without modifying the original lexeme. PHP 8.5 reproduction is pending.
+This closes the Serializer entry dependency only, not the full K1 gate.
 
 ## Runtime acceptance criteria (planned)
 
@@ -99,3 +111,5 @@ table. No positive test, mutation, benchmark, ASVS level or gate is fabricated.
 [blueprint]: https://github.com/KaririCode-PHP/ai-platform/blob/ae4b5145c87cfad0b2d05df6aa5eaf79792faeb0/docs/how-to/conformance-blueprint.md
 [registry]: https://github.com/KaririCode-PHP/exception/blob/4af2cad190566ca6bbdbc2de50b678b0df350af8/CODE-BLOCKS.md
 [old-registry]: https://github.com/KaririCode-PHP/exception/blob/968966f8e5256bf7da01eb15bcd453126c6d57b2/CODE-BLOCKS.md
+
+[serializer-release]: https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.0
