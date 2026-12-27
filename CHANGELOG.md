@@ -45,6 +45,10 @@ for released APIs and Conventional Commits.
 
 ### Changed
 
+- Clarify the unreleased K1 research and package-entry scope in the README,
+  including locked Composer installation and a deterministic, executable
+  Serializer-based numeric quickstart. No Knowledge runtime is claimed.
+
 - Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
   cognitive complexity checks without weakening the existing thresholds.
   Remove the abandoned cognitive complexity tool from the engineering lock.
