@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Use Database connections and Agent lifecycle transitions directly in
+  the local experiment. Share the caller context with MCP and verify that a
+  missing or changed principal cannot consume the pending dispatch.
+
 - Replace manual budget writes in the local inference experiment with
   governed dispatch. Check timely and late synthetic receipts, withholding
   results until settlement and preventing duplicate inference.

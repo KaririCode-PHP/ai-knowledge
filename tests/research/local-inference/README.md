@@ -8,8 +8,8 @@ tools, billable dispatch, or runtime admission are involved.
 
 Place the four worktrees in sibling directories named ai-knowledge,
 ai-platform, ai-agent and mcp. Install locked Composer dependencies including
-development dependencies in ai-platform and mcp. The experiment loads the existing
-Agent SQLite proof fixtures and MCP codec from source. Run on Linux x86-64
+development dependencies in ai-platform and mcp. The experiment uses KaririCode Database for fresh SQLite connections.
+It loads the Agent test context and MCP test desk and caller from source. Run on Linux x86-64
 with PHP 8.4, PDO SQLite, Sodium, mbstring, Python 3.10+, GNU timeout and psql 17.
 Use the official checksummed DevKit for each repository's separate gates.
 
@@ -48,8 +48,12 @@ The typed find_invoice handler must return invoice 42 with the expected
 total. Revoke its permission and repeat the same request. The handler must
 have run exactly once. This exercise does not cover transport supervision or HTTP.
 
-The Agent uses its operational SQLite checkpoint and outbox adapters with
-a synthetic identity and clock. The reservation and the tool intent share
+The Agent uses its operational SQLite checkpoint and outbox adapters.
+The policy, binding recheck and MCP identity resolver read the same request
+context. The principal and clock are synthetic. After recovery, clear the
+principal, change the actor within the tenant and change only the tenant.
+Each refusal must preserve the unclaimed intent. Restoring the original
+principal permits one read. Clear the context on exit. The reservation and the tool intent share
 invocation and attempt identifiers. A second connection recovers the pending
 intent. An independent expired-context control must leave the intent pending.
 A valid context can claim it once. The same live rights fixture backs the
@@ -91,11 +95,11 @@ checkout: its distribution archive omits the test fixtures.
 
 | Project | Candidate used for the dependency analysis |
 | --- | --- |
-| Platform | `64d0efc44bc3d08af05dd30b536405b3fa77f12d` |
-| Agent | `883564f4eee0f97a344274bc72e20320a4179646` |
-| MCP | `c4615e27187bcaaa1a8b956a5e29b2c8f36e6d2b` |
+| Platform | `0d5d9192765c7cbd5d55ee253df5a109b69bea87` |
+| Agent | `60d2e181aafe8236aa222773f785949fd741c375` |
+| MCP | `c48a6db8e8b7b98be3fa01e24a8bded7f7a2058f` |
 
-From the Knowledge root, with the admitted DevKit 1.14.2:
+From the Knowledge root, with the workflow-pinned DevKit 1.14.0:
 
 ```bash
 KC_AI_RESEARCH_ROOT=/path/to/sibling/worktrees kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G --autoload-file=tests/research/local-inference/dependencies.php
