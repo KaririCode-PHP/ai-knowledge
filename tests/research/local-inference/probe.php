@@ -222,8 +222,8 @@ try {
     };
     $initial = $bind($digest);
     $binding = $initial->binding;
-    $original = static fn(string $tenant, string $id): ?InvocationCheckpoint =>
-        $tenant === $binding->tenantId && $id === $identity->invocationId ? $initial : null;
+    $original = static fn(string $tenant, string $id): ?InvocationCheckpoint
+        => $tenant === $binding->tenantId && $id === $identity->invocationId ? $initial : null;
     $checkpoints = new DatabaseCheckpoints($connection, $original);
     verify($checkpoints->register($initial, 1) === PersistenceOutcome::Inserted, 'Register');
     $policy = new class ($desk, $context, $digest) implements AuthorizationPolicy {
@@ -254,8 +254,12 @@ try {
     verify($checkpoints->commitTransition(new CheckpointRecord($authorized, 2), $initial->revision) === PersistenceOutcome::Saved, 'Authorization checkpoint');
     $running = $advance($authorized, InvocationObservation::DispatchIntentCommitted);
     $intent = new OutboxRecord(
-        tenantId: $binding->tenantId, invocationId: $identity->invocationId, attemptId: $identity->attemptId,
-        requestHash: $binding->requestHash, dispatchRevision: $running->revision->value, status: 'pending',
+        tenantId: $binding->tenantId,
+        invocationId: $identity->invocationId,
+        attemptId: $identity->attemptId,
+        requestHash: $binding->requestHash,
+        dispatchRevision: $running->revision->value,
+        status: 'pending',
     );
     verify($checkpoints->commitTransition(next: new CheckpointRecord($running, 3), expectedRevision: $authorized->revision, outbox: $intent) === PersistenceOutcome::Saved, 'Atomic intent');
     $restart = new DatabaseCheckpoints($open(), $original);
