@@ -49,14 +49,14 @@ total. Revoke its permission and repeat the same request. The handler must
 have run exactly once. This is a read-only tool, independent of the Agent
 counter below. It does not demonstrate transport supervision or HTTP.
 The Agent fixture uses a synthetic clock, identity and local cooperative
-counter. A new connection must observe replay and conflicting reuse. One
-reservation remains held for unknown cost. This is a successful trace, not
+counter. A new connection must observe replay and conflicting reuse. The host provisions a separate invocation limit before dispatch. A fresh
+connection verifies the exact attempt is held with a NULL cost after replay. This is a successful trace, not
 a general exactly-once claim or a transaction spanning the four components.
 
 
 ## Tested development inputs
 
-The local test used ai-platform a5a8ce0, ai-agent 9322abd and mcp af7479c,
+The local test used ai-platform b5d39a8a (PR #14), ai-agent 9cf7903b (PR #9) and mcp e9f5796d (PR #12),
 PHP 8.4.27, PostgreSQL 17.12 and pgvector 1.0.0. The model runs on CPU.
 Expected output includes one inference, one authorized read, a denied
 retry, one synthetic effect, one replay, one conflicting key and a hold
