@@ -3,15 +3,22 @@
 declare(strict_types=1);
 
 // Standalone synthetic consumer. No secrets or production addresses.
+use KaririCode\AI\Agent\Integration\Database\DatabaseCheckpoints;
+use KaririCode\AI\Agent\Integration\Database\DatabaseOutboxClaim;
 use KaririCode\AI\Agent\Invocation\AuthorizationBinding;
+use KaririCode\AI\Agent\Invocation\AuthorizationPolicy;
+use KaririCode\AI\Agent\Invocation\InvocationRecheck;
+use KaririCode\AI\Agent\Invocation\PreDispatchDecision;
+use KaririCode\AI\Agent\Invocation\PreDispatchGate;
+use KaririCode\AI\Agent\Lifecycle\InvocationState;
+use KaririCode\AI\Agent\Persistence\CheckpointRecord;
+use KaririCode\AI\Agent\Persistence\OutboxRecord;
+use KaririCode\AI\Agent\Persistence\PersistenceOutcome;
 use KaririCode\AI\Agent\Invocation\InvocationCheckpoint;
 use KaririCode\AI\Agent\Invocation\InvocationTarget;
 use KaririCode\AI\Agent\Lifecycle\InvocationObservation;
 use KaririCode\AI\Agent\Tests\Support\Checkpoint\CheckpointFixture;
-use KaririCode\AI\Agent\Tests\Support\Checkpoint\DatabaseCheckpointProofStore;
-use KaririCode\AI\Agent\Tests\Support\Checkpoint\DatabaseOutboxProofStore;
 use KaririCode\AI\Agent\Tests\Support\Checkpoint\ProofConnection;
-use KaririCode\AI\Agent\Tests\Support\Checkpoint\ProofOutcome;
 use KaririCode\AI\Platform\Budget\BudgetDecision;
 use KaririCode\AI\Platform\Budget\BudgetEntry;
 use KaririCode\AI\Platform\Budget\BudgetScope;
@@ -97,16 +104,19 @@ verify(!$rule->accepts(StructuredValue::fromDecoded(new JsonObject(['number' => 
 $model = new BoundedChatModel(provider: $provider, policy: new ResponsePolicy(provider: 'qwen-local', revision: 'b6000', maxBytes: 128, maxDepth: 2), semantics: $rule);
 $db = ProofConnection::sqlite();
 try {
-    $db->provision();
     $connection = $db->open();
+    $agentSql = file_get_contents($root . '/ai-agent/resources/database/agent.sql');
+    verify(is_string($agentSql), 'Agent schema');
+    $connection->executeStatement($agentSql);
     $budgetSql = file_get_contents($root . '/ai-platform/resources/database/budget.sql');
     verify(is_string($budgetSql), 'Budget fixture SQL');
     $connection->executeStatement($budgetSql);
     $connection->executeStatement('INSERT INTO kc_ai_budget (tenant_id,currency,price_revision,limit_micros) VALUES (?,?,?,?)', ['tenant-a','USD','synthetic',60]);
     $connection->executeStatement('INSERT INTO kc_ai_invocation_budget (tenant_id,invocation_id,currency,price_revision,limit_micros) VALUES (?,?,?,?,?)', ['tenant-a','inv-1','USD','synthetic',60]);
     $fixture = new CheckpointFixture();
+    $identity = $fixture->record()->identity;
     $scope = new BudgetScope(tenant: 'tenant-a', currency: 'USD', priceRevision: 'synthetic');
-    $reservation = Reservation::create(scope: $scope, key: new ReservationKey(id: 'attempt-inv-1', invocation: 'inv-1', attempt: 'attempt-1'), ceiling: 60);
+    $reservation = Reservation::create(scope: $scope, key: new ReservationKey(id: 'reservation-1', invocation: $identity->invocationId, attempt: $identity->attemptId), ceiling: 60);
     verify(null !== $reservation, 'Reservation identity');
     $store = new DatabaseBudgetStore($connection);
     verify($store->apply('tenant-b', BudgetEntry::reserve($reservation)) === BudgetDecision::Denied, 'Foreign budget');
@@ -121,7 +131,8 @@ try {
         verify($store->apply('tenant-a', BudgetEntry::hold($reservation)) === BudgetDecision::Apply, 'Unknown cost');
     }
     verify($result->value?->fields === ['number' => 42], 'Unverified output');
-    $desk = new Desk(Caller::of('actor-a', 'tenant-a'));
+    $caller = Caller::of('actor-a', 'tenant-a');
+    $desk = new Desk($caller);
     $desk->pdo->prepare('INSERT INTO invoices (id,tenant,customer,total) VALUES (?,?,?,?)')
         ->execute([42, 'tenant-a', 'synthetic', 17]);
     $wire = Desk::line('find_invoice', CanonicalJson::of(['id' => $result->value->fields['number']]));
@@ -133,41 +144,73 @@ try {
     $arguments = $call->params->members['arguments'] ?? null;
     verify(is_string($tool) && $arguments instanceof JsonObject, 'Typed MCP arguments');
     $digest = RequestDigest::of($tool, $arguments);
-    $bind = static function (string $hash) use ($fixture): InvocationCheckpoint {
+    $bind = static function (string $hash) use ($fixture, $identity): InvocationCheckpoint {
         $target = InvocationTarget::fromDigest(action: 'read', resource: 'invoice/42', tool: 'find_invoice', argumentsDigest: $hash);
         verify(null !== $target, 'Invocation target');
         $binding = AuthorizationBinding::capture(context: $fixture->context, target: $target, expiresAt: new DateTimeImmutable('@100'), at: $fixture->at);
 
         verify(null !== $binding, 'Authorization binding');
 
-        return InvocationCheckpoint::proposed($fixture->record()->identity, $binding);
+        return InvocationCheckpoint::proposed($identity, $binding);
     };
-    $record = $bind($digest);
-    $checkpoints = new DatabaseCheckpointProofStore($db->open(), $fixture->context);
-    verify($checkpoints->register($record, $fixture->at) === ProofOutcome::Inserted, 'Register');
-    foreach ([InvocationObservation::AuthorizationVerified, InvocationObservation::DispatchIntentCommitted] as $event) {
-        verify($checkpoints->compareAndSwap(checkpoint: $record, expected: $record->revision, observation: $event, at: $fixture->at) === ProofOutcome::Saved, 'CAS');
-        $record = $fixture->transition($record, $event);
-    }
-    verify($record->binding->matchesContext(context: $fixture->context, target: $record->binding->target, at: $fixture->at), 'Binding expired');
+    $initial = $bind($digest);
+    $binding = $initial->binding;
+    $original = static fn(string $tenant, string $id): ?InvocationCheckpoint =>
+        $tenant === $binding->tenantId && $id === $identity->invocationId ? $initial : null;
+    $checkpoints = new DatabaseCheckpoints($connection, $original);
+    verify($checkpoints->register($initial, 1) === PersistenceOutcome::Inserted, 'Register');
+    $policy = new class ($desk, $caller, $digest) implements AuthorizationPolicy {
+        public function __construct(private Desk $desk, private Caller $caller, private string $digest) {}
+
+        public function allows(AuthorizationBinding $binding, DateTimeImmutable $at): bool
+        {
+            return $binding->actorId === $this->caller->subject
+                && $binding->tenantId === $this->caller->claim('tenant_id')
+                && $binding->target->tool === 'find_invoice'
+                && $binding->target->argumentsDigest === $this->digest
+                && $at < $binding->expiresAt
+                && $this->desk->rights->allows($this->caller, $binding->target->tool);
+        }
+    };
+    verify($policy->allows($binding, $fixture->at), 'Initial authorization');
+    $authorized = $fixture->transition($initial, InvocationObservation::AuthorizationVerified);
+    verify($checkpoints->commitTransition(new CheckpointRecord($authorized, 2), $initial->revision) === PersistenceOutcome::Saved, 'Authorization checkpoint');
+    $running = $fixture->transition($authorized, InvocationObservation::DispatchIntentCommitted);
+    $intent = new OutboxRecord(
+        tenantId: $binding->tenantId, invocationId: $identity->invocationId, attemptId: $identity->attemptId,
+        requestHash: $binding->requestHash, dispatchRevision: $running->revision->value, status: 'pending',
+    );
+    verify($checkpoints->commitTransition(next: new CheckpointRecord($running, 3), expectedRevision: $authorized->revision, outbox: $intent) === PersistenceOutcome::Saved, 'Atomic intent');
+    $restart = new DatabaseCheckpoints($db->open(), $original);
+    $pending = $restart->load($binding->tenantId, $identity->invocationId);
+    verify($pending !== null && $pending->checkpoint->state === InvocationState::Running, 'Recover pending read');
+    $clock = static fn(): DateTimeImmutable => $fixture->at;
+    $recheck = new InvocationRecheck(context: $fixture->context, target: $binding->target, now: $clock);
+    $gate = new PreDispatchGate(policy: $policy, claim: new DatabaseOutboxClaim($connection, $pending), now: $clock);
+    $expired = new InvocationRecheck(context: $fixture->context, target: $binding->target, now: static fn(): DateTimeImmutable => $binding->expiresAt);
+    verify($gate->authorize(binding: $pending->checkpoint->binding, recheck: $expired, attemptKey: $identity->attemptId) === PreDispatchDecision::BindingMismatch, 'Expired binding');
+    verify($connection->executeQuery('SELECT status FROM kc_ai_agent_outbox')->fetchFirstColumn() === ['pending'], 'Refusal preserves intent');
+    $authorize = static fn(): PreDispatchDecision => $gate->authorize(binding: $pending->checkpoint->binding, recheck: $recheck, attemptKey: $identity->attemptId);
+    verify($authorize() === PreDispatchDecision::Authorized && !$connection->isTransactionActive(), 'Dispatch permit');
     $answer = $desk->say($wire);
     verify($answer->isAnswer() && $answer->at('result', 'structuredContent', 'id') === 42, 'Server response');
     verify($answer->at('result', 'structuredContent', 'total') === 17, 'Unexpected record');
+    verify($authorize() === PreDispatchDecision::AlreadyClaimed, 'Duplicate dispatch');
+    $completed = $fixture->transition($pending->checkpoint, InvocationObservation::CompletionVerified);
+    verify($restart->commitTransition(new CheckpointRecord($completed, 4), $pending->checkpoint->revision) === PersistenceOutcome::Saved, 'Complete read');
+    verify($checkpoints->load('tenant-a', 'inv-1')?->checkpoint->state === InvocationState::Succeeded, 'Persisted success');
+    verify($db->open()->executeQuery('SELECT status FROM kc_ai_agent_outbox')->fetchFirstColumn() === ['closed'], 'Retire intent');
     $desk->rights->revoke('find_invoice');
-    verify(!$desk->say($wire)->isAnswer() && $desk->findInvoice->runs === 1, 'Revocation must precede a repeated handler');
-    foreach ([ProofOutcome::Delivered, ProofOutcome::Replayed] as $expected) {
-        $outbox = new DatabaseOutboxProofStore($db->open(), $fixture->context);
-        verify($outbox->deliver($record, $fixture->at) === $expected, 'Cooperative delivery');
-    }
-    $restart = new DatabaseCheckpointProofStore($db->open(), $fixture->context);
-    verify($restart->register($bind($digest), $fixture->at) === ProofOutcome::Replayed, 'Replay');
-    verify($restart->register($bind(str_repeat('f', 64)), $fixture->at) === ProofOutcome::Conflict, 'Conflicting replay');
+    verify($authorize() === PreDispatchDecision::PolicyDenied, 'Agent revocation');
+    verify(!$desk->say($wire)->isAnswer() && $desk->findInvoice->runs === 1, 'Independent server revocation');
+    verify($restart->register($bind($digest), 5) === PersistenceOutcome::Replayed, 'Replay');
+    verify($restart->register($bind(str_repeat('f', 64)), 5) === PersistenceOutcome::Conflict, 'Conflicting replay');
     verify((new DatabaseBudgetStore($db->open()))->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Replay, 'Reservation replay');
-    $held = $db->open()->executeQuery("SELECT state FROM kc_ai_reservation WHERE tenant_id = 'tenant-a' AND invocation_id = 'inv-1' AND attempt_id = 'attempt-1' AND actual_micros IS NULL");
+    $held = $db->open()->executeQuery("SELECT state FROM kc_ai_reservation WHERE tenant_id = 'tenant-a' AND invocation_id = 'inv-1' AND attempt_id = 'attempt-inv-1' AND actual_micros IS NULL");
     verify($held->fetchFirstColumn() === ['held_unknown'], 'Persistent unknown charge');
-    verify($provider->calls === 1 && $connection->executeQuery('SELECT effect_count FROM kc_ai_effect_proof')->fetchFirstColumn() === [1], 'Effect count');
+    verify($provider->calls === 1, 'Effect count');
     verify($connection->executeQuery('SELECT reserved_micros FROM kc_ai_budget')->fetchFirstColumn() === [60], 'Persistent hold');
-    echo "PASS invoice=42 inference=1 mcp_read=1 revoked_retry=denied synthetic_effect=1 replay=1 conflict=1 held_micros=60\n";
+    echo "PASS invoice=42 inference=1 mcp_read=1 revoked_retry=denied agent=succeeded outbox=closed replay=1 conflict=1 held_micros=60\n";
 } finally {
     $db->remove();
 }

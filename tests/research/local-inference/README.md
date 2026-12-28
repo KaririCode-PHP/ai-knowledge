@@ -46,22 +46,25 @@ tool name and verifies the structured number before creating the MCP request.
 The MCP Desk fixture runs McpServer with disposable streams in process.
 The typed find_invoice handler must return invoice 42 with the expected
 total. Revoke its permission and repeat the same request. The handler must
-have run exactly once. This is a read-only tool, independent of the Agent
-counter below. It does not demonstrate transport supervision or HTTP.
-The Agent fixture uses a synthetic clock, identity and local cooperative
-counter. A new connection must observe replay and conflicting reuse. The host provisions a separate invocation limit before dispatch. A fresh
-connection verifies the exact attempt is held with a NULL cost after replay. This is a successful trace, not
-a general exactly-once claim or a transaction spanning the four components.
+have run exactly once. This exercise does not cover transport supervision or HTTP.
 
+The Agent uses its operational SQLite checkpoint and outbox adapters with
+a synthetic identity and clock. The reservation and the tool intent share
+invocation and attempt identifiers. A second connection recovers the pending
+intent. An independent expired-context control must leave the intent pending.
+A valid context can claim it once. The same live rights fixture backs the
+Agent policy and the MCP server. Verify the response before committing
+success and closing the outbox. Check duplicate claims, revoked access,
+replay and conflicting key reuse independently. This proves one controlled
+read, without a distributed transaction or a general exactly-once guarantee.
 
 ## Tested development inputs
 
-The local test used ai-platform b5d39a8a (PR #14), ai-agent 9cf7903b (PR #9) and mcp e9f5796d (PR #12),
-PHP 8.4.27, PostgreSQL 17.12 and pgvector 1.0.0. The model runs on CPU.
-Expected output includes one inference, one authorized read, a denied
-retry, one synthetic effect, one replay, one conflicting key and a hold
-of 60 synthetic micro-units. No actual fee is inferred from the hold.
-This opt-in test is separate from the Knowledge draft CI.
+The operational read used the component commits in the integration record
+below with PHP 8.4.29, PostgreSQL 17.12 and pgvector 1.0.0. The expected
+trace has one inference, one MCP read, one closed intent, a denied retry,
+a replay, a conflict and 60 synthetic micro-units held with unknown cost.
+This opt-in test runs separately from the Knowledge draft CI.
 
 ## Static analysis with actual development dependencies
 
@@ -92,7 +95,7 @@ its rejection controls independently of model inference. Such a process
 fixture is not an LLM or PostgreSQL admission result. The original model
 run above remains a separate historical observation.
 
-## Integrated replay on 2026-12-28
+## Historical fixture replay on 2026-12-28
 
 The disposable PostgreSQL 17.12 cluster used authenticated IPv4 loopback,
 pgvector 1.0.0 and the non-owner research role. With the same tenant and

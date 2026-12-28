@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Gate the local MCP read with the Agent checkpoint and single-use outbox
+  adapters. Verify expiry, recovery, completion, replay and revocation.
+
 - Exercise same-tenant actor isolation and restoration before local inference.
 
 - Record the isolated Exception 3 compatibility experiment and verify the
