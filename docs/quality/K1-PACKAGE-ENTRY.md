@@ -14,9 +14,9 @@ Serializer `StrictJsonReader` and `CanonicalJson` for lineage. Composer's
 compatible constraints and the checked-in lock serve distinct purposes: the
 former declares compatibility, the latter identifies the three actually
 reviewed versions from the entry gate. No unreleased branch dependency is
-needed to prepare the package. Exception 2.2.2 still lacks the AIK registry;
-its admission remains BLOCKED until the registry is published or an approved
-registry mechanism is adopted. Do not instantiate new AIK exceptions yet.
+needed to prepare the package. The current lock selects the published
+Exception 3.0.1 registry with AIK 5900–5999 and Serializer 5.0.0.
+This satisfies the registry dependency, not runtime admission.
 
 Database, Tenancy and Authorization are integration dependencies of the first
 consumer's PostgreSQL adapter. The isolated `examples/labs/knowledge-lineage`
@@ -65,8 +65,8 @@ cannot be declared passed. Preserve all thresholds when real runtime code arrive
 
 The locked Exception 2.2.2 lacks AIK. The published Exception 3.0.1
 distribution includes AIK 5900–5999, but both this manifest and Serializer
-4.0.1 currently require Exception 2.x. Keep this lock until a compatible
-Serializer release is independently admitted and selected. The Exception 2.x
+4.0.1 required Exception 2.x at the time of this experiment. The
+experimental lock was retained until the compatible Serializer release. The Exception 2.x
 registry backport is discontinued by the maintainer; the intended dependency
 transition is to the signed Exception 3.0.1 or a subsequently admitted 3.x
 release, not a new 2.x release.
@@ -104,11 +104,20 @@ development checkouts loaded by the existing local-inference research
 autoload mechanism. The research scripts remain outside the production API;
 this is not a PostgreSQL or runtime admission result.
 
+## Published dependency transition (2026-12-28)
+
+The committed lock now selects Exception 3.0.1 at
+`7e1b4b34a13339b3817df732533aea4f04de0b97` and Serializer 5.0.0 at
+`9232eaf25c762aab33c3e69607dcf2c0105cb01f` from their published distributions.
+Contract remains 2.17.2. The installed Exception CODE-BLOCKS.md declares
+AIK 5900–5999; DevKit 1.15.0 on PHP 8.4.29 passes six conformance tests
+(46 assertions). No production runtime or security admission is implied.
+
 ## Entry status
 
 - Scope and ADR-003: ACCEPTED.
 - Exact published lock and root tool configuration: local preparation checked; runtime admission remains NOT_RUN.
-- AIK registry and owner security policy: BLOCKED.
+- AIK published registry dependency: PASS; owner security policy: BLOCKED.
 - Actual PostgreSQL 17 / pgvector 1.0.0, two independent tenant barriers,
   revocation/tombstone races, exact ranking and resource bounds: NOT_RUN.
 - Runtime classes, ARFA/ASVS declarations, and G1–G6 admission: NOT_RUN.

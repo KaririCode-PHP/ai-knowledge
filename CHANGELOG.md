@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Require published Exception 3.0.1 and Serializer 5.0.0; resolve the AIK
+  registry dependency without declaring K1 runtime admission.
+
 - Use Database connections and Agent lifecycle transitions directly in
   the local experiment. Share the caller context with MCP and verify that a
   missing or changed principal cannot consume the pending dispatch.

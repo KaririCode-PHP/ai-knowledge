@@ -93,7 +93,7 @@ This closes the Serializer entry dependency only, not the full K1 gate.
 
 ## Dependency and research refresh — 2026-12-28
 
-The current lock selects [Serializer 4.0.1](https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.1),
+At this historical refresh the lock selected [Serializer 4.0.1](https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.1),
 commit `ea9933f7cb4df7059df6058733715f198a2798ad`. No other locked package
 changed. PHP 8.4.29 reproduced all 2,004 transfer rows with the same SHA-256
 listed above; the independent C oracle matched them all. The three dependency
@@ -111,6 +111,14 @@ passed the synthetic read, replay and budget-hold trace; wrong structured
 value, missing terminal marker and failed process were rejected. These are
 consumer and dependency diagnostics, not a new real LLM or database run.
 No runtime entry or admission is declared.
+
+## Published Exception 3 dependency transition — 2026-12-28
+
+The current Composer lock selects Exception 3.0.1 and Serializer 5.0.0
+from their signed releases. The installed registry includes AIK 5900–5999.
+The six dependency conformance tests (46 assertions) pass on PHP 8.4.29
+with DevKit 1.15.0; runtime admission remains NOT_RUN. See
+[K1 package-entry preparation](K1-PACKAGE-ENTRY.md) for exact revisions.
 
 ## Runtime acceptance criteria (planned)
 

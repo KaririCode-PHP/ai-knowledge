@@ -55,9 +55,9 @@ Knowledge API.
   dependency examples.
 - [KaririCode Specification 4.10.1](https://github.com/KaririCode-PHP/specification/tree/365d2b1a5f37f0fce8b7a4ce09591a8107ae6b1e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
 - [KaririCode Contract](https://github.com/KaririCode-PHP/contract) 2.17.2,
-  [Exception](https://github.com/KaririCode-PHP/exception) 2.2.2 and
-  [Serializer](https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.1)
-  4.0.1 as selected by the current Composer lock. The published Serializer
+  [Exception](https://github.com/KaririCode-PHP/exception/releases/tag/v3.0.1) 3.0.1 and
+  [Serializer](https://github.com/KaririCode-PHP/serializer/releases/tag/v5.0.0)
+  5.0.0 as selected by the current Composer lock. The published Serializer
   now supplies exact observed-number support.
 - Python 3.10+ for specification fixtures only; no production dependency is introduced.
 
@@ -161,9 +161,8 @@ or production credentials.
 - Source hashes establish integrity, not factual truth or causal faithfulness.
   Unverified citations remain unverified. See the [accepted lineage
   canonicalization decision](docs/adr/ADR-002-lineage-canonicalization.md).
-- Exception 2.2.2 in the lock predates the AIK registry allocation in main;
-  coordinating a signed registry-bearing dependency is still a package-entry
-  prerequisite. See [K1 entry gate](docs/quality/K1-ENTRY-GATE.md).
+- The published Exception 3.0.1 registry includes AIK 5900–5999.
+  Package entry still requires runtime and owner-policy evidence. See [K1 entry gate](docs/quality/K1-ENTRY-GATE.md).
 
 ## Architecture
 
