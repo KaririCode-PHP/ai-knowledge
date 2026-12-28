@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Accept LF and CRLF in K1 boundary transcripts. Reject bare carriage returns
+  and non-record separators before counting database observations.
+
 - Add an opt-in local inference experiment with isolated vector retrieval, bounded output, an in-process MCP read, revocation and cooperative replay.
 
 - Adopt the signed and admitted DevKit 1.13.0 with the existing attestation controls; target Specification 4.10.0 without upgrading the retained verification declaration.

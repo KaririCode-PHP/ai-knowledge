@@ -80,7 +80,11 @@ EXPECTED = {
 
 
 def verify(profile, log):
-    lines = log.splitlines()
+    # Preserve empty psql fields. Only LF and CRLF delimit physical records.
+    log = log.replace("\r\n", "\n")
+    if re.search(r"[\r\v\f\x1c-\x1e\x85\u2028\u2029]", log):
+        raise ValueError(f"{profile}: unexpected record separator")
+    lines = log.removesuffix("\n").split("\n")
     expectations = (VERSION, "vector|1.0.0", *EXPECTED[profile])
     if len(lines) != len(expectations):
         raise ValueError(f"{profile}: incomplete or extraneous output")
@@ -97,7 +101,7 @@ def main():
     parser.add_argument("log", type=Path)
     args = parser.parse_args()
     try:
-        count = verify(args.profile, args.log.read_text(encoding="utf-8"))
+        count = verify(args.profile, args.log.read_bytes().decode("utf-8"))
     except (ValueError, OSError) as error:
         parser.exit(1, f"FAIL: {error}\n")
     print(f"PASS: {args.profile}: {count} ordered research observations; provenance and admission not established.")

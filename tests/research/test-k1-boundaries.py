@@ -79,7 +79,7 @@ SCRIPT = Path(__file__).resolve().with_name("check-k1-boundaries.py")
 
 
 def execute(options, profile, path, contents, valid=False):
-    path.write_text(contents, encoding="utf-8")
+    path.write_bytes(contents.encode("utf-8"))
     result = subprocess.run(
         [sys.executable, *options, SCRIPT, profile, path],
         capture_output=True, text=True, timeout=10,
@@ -98,8 +98,11 @@ def main():
         for options in ([], ["-O"]):
             for profile, valid in VALID.items():
                 execute(options, profile, path, valid, valid=True)
+                execute(options, profile, path, valid.replace("\n", "\r\n"), valid=True)
+                execute(options, profile, path, valid.removesuffix("\n"), valid=True)
                 lines = valid.splitlines(keepends=True)
                 corruptions = [
+                    *(valid.replace("\n", sep, 1) for sep in ("\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")),
                     "", valid + valid, valid + "ERROR: unrelated failure\n",
                     valid.replace("17.12", "17.11"), valid.replace("1.0.0", "0.8.0"),
                     valid.replace("PASS", "FAIL", 1),
