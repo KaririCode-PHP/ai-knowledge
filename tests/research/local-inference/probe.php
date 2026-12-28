@@ -22,6 +22,7 @@ use KaririCode\AI\Agent\Tests\Support\Checkpoint\ProofConnection;
 use KaririCode\AI\Platform\Budget\BudgetDecision;
 use KaririCode\AI\Platform\Budget\BudgetEntry;
 use KaririCode\AI\Platform\Budget\BudgetScope;
+use KaririCode\AI\Platform\Budget\ChargeReceipt;
 use KaririCode\AI\Platform\Budget\Reservation;
 use KaririCode\AI\Platform\Budget\ReservationKey;
 use KaririCode\AI\Platform\Chat\BoundedChatModel;
@@ -32,6 +33,10 @@ use KaririCode\AI\Platform\Chat\StructuredValue;
 use KaririCode\AI\Platform\Contract\ChatProvider;
 use KaririCode\AI\Platform\Contract\SemanticRule;
 use KaririCode\AI\Platform\Integration\Database\DatabaseBudgetStore;
+use KaririCode\AI\Platform\Integration\Database\DatabaseChargeAuthority;
+use KaririCode\AI\Platform\Governance\DispatchOutcome;
+use KaririCode\AI\Platform\Governance\GovernedInferenceExecutor;
+use KaririCode\AI\Platform\Governance\SettlementStatus;
 use KaririCode\AI\Platform\Provider\ProviderOutcome;
 use KaririCode\AI\Platform\Provider\ProviderResponse;
 use KaririCode\AI\Platform\Provider\ResponsePolicy;
@@ -55,7 +60,8 @@ function verify(bool $ok, string $stage): void
 
 $root = require __DIR__ . '/dependencies.php';
 verify(is_string($root), 'Research dependency root');
-verify(3 === count($argv), 'Expected executable and model paths');
+verify(4 === count($argv) && in_array($argv[3], ['timely', 'late'], true), 'Expected executable, model and receipt timing');
+$late = $argv[3] === 'late';
 $source = trim((string) fgets(STDIN));
 verify($source === 'Invoice 42 is paid.', 'Unexpected synthetic source');
 $provider = new class ($argv[1], $argv[2]) implements ChatProvider {
@@ -118,19 +124,63 @@ try {
     $scope = new BudgetScope(tenant: 'tenant-a', currency: 'USD', priceRevision: 'synthetic');
     $reservation = Reservation::create(scope: $scope, key: new ReservationKey(id: 'reservation-1', invocation: $identity->invocationId, attempt: $identity->attemptId), ceiling: 60);
     verify(null !== $reservation, 'Reservation identity');
+    $receiptSql = file_get_contents($root . '/ai-platform/resources/database/charge-receipts.sql');
+    verify(is_string($receiptSql), 'Receipt schema');
+    $connection->executeStatement($receiptSql);
+    // A separate host fixture signs a fixed synthetic tariff. The model never sees the key.
+    $keys = sodium_crypto_sign_keypair();
+    $public = sodium_crypto_sign_publickey($keys);
+    $issuer = 'lab/local';
+    $authority = new DatabaseChargeAuthority(writer: $db->open(), source: $issuer, publicKey: $public);
+    $entry = BudgetEntry::commit($reservation, 7);
+    verify(null !== $entry, 'Synthetic tariff');
+    $receipt = ChargeReceipt::forEntry($entry, 'local-1');
+    verify(null !== $receipt, 'Receipt binding');
+    $signature = sodium_crypto_sign_detached($receipt->message($issuer), sodium_crypto_sign_secretkey($keys));
+    unset($keys);
     $store = new DatabaseBudgetStore($connection);
-    verify($store->apply('tenant-b', BudgetEntry::reserve($reservation)) === BudgetDecision::Denied, 'Foreign budget');
-    verify($store->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Apply, 'Reservation');
-    try {
-        $result = $model->chat(new ChatRequest(
+    $executor = new GovernedInferenceExecutor($store, $authority);
+    $validated = false;
+    $dispatch = static function () use ($model, $source, $late, $authority, $receipt, $signature, $connection, &$validated): DispatchOutcome {
+        verify(!$connection->isTransactionActive(), 'External call inside transaction');
+        $answer = $model->chat(new ChatRequest(
             prompt: $source . ' Return a JSON object with the numeric invoice number as key number.',
             capability: ChatCapability::StructuredResponse,
             schema: new ObjectSchema(['number' => new IntegerSchema(minimum: 1, maximum: 999)]),
         ));
-    } finally {
-        verify($store->apply('tenant-a', BudgetEntry::hold($reservation)) === BudgetDecision::Apply, 'Unknown cost');
+        if (!$late) {
+            verify($authority->record('tenant-a', $receipt, $signature) === BudgetDecision::Apply, 'Persist receipt');
+        }
+        $validated = $answer->value?->fields === ['number' => 42];
+
+        return DispatchOutcome::knownCharge($answer, 7);
+    };
+    $denied = $executor->execute(authenticatedTenant: 'tenant-b', reservation: $reservation, dispatch: $dispatch);
+    verify($denied->decision === BudgetDecision::Denied, 'Foreign budget');
+    $execution = $executor->execute(authenticatedTenant: 'tenant-a', reservation: $reservation, dispatch: $dispatch);
+    verify($validated, 'Provider did not complete the expected read');
+    $fresh = new DatabaseBudgetStore($db->open());
+    $retry = (new GovernedInferenceExecutor($fresh, $authority))->execute(authenticatedTenant: 'tenant-a', reservation: $reservation, dispatch: $dispatch);
+    verify($retry->status === SettlementStatus::NotDispatched && $retry->decision === BudgetDecision::Replay && $provider->calls === 1, 'Duplicate inference');
+    if ($late) {
+        verify($execution->status === SettlementStatus::HeldUnknown && null === $execution->result && null === $execution->actualMicros, 'Unconfirmed output escaped');
+        verify($db->open()->executeQuery('SELECT state, actual_micros FROM kc_ai_reservation')->fetchNumeric() === ['held_unknown', null], 'Persistent unknown charge');
+        verify($db->open()->executeQuery('SELECT reserved_micros FROM kc_ai_budget')->fetchFirstColumn() === [60], 'Persistent hold');
+        verify($authority->record('tenant-a', $receipt, $signature) === BudgetDecision::Apply, 'Late receipt');
+        $reader = new DatabaseChargeAuthority(writer: $db->open(), source: $issuer, publicKey: $public);
+        verify($fresh->reconcile('tenant-a', $reservation, $reader) === BudgetDecision::Apply, 'Late settlement');
+        verify((new DatabaseBudgetStore($db->open()))->reconcile('tenant-a', $reservation, $reader) === BudgetDecision::Replay, 'Settlement replay');
     }
-    verify($result->value?->fields === ['number' => 42], 'Unverified output');
+    verify($db->open()->executeQuery('SELECT reserved_micros, admission_spent FROM kc_ai_budget')->fetchNumeric() === [0, 7], 'Single settlement');
+    if ($late) {
+        verify($db->open()->executeQuery('SELECT COUNT(*) FROM kc_ai_agent_outbox')->fetchOne() === 0, 'Unexpected intent');
+        echo "PASS late_receipt inference=1 held_micros=60 settled_micros=7 mcp_read=0\n";
+
+        return;
+    }
+    verify($execution->status === SettlementStatus::Committed && $execution->actualMicros === 7, 'Unverified charge');
+    $result = $execution->result;
+    verify($result?->value?->fields === ['number' => 42], 'Unverified output');
     $caller = Caller::of('actor-a', 'tenant-a');
     $desk = new Desk($caller);
     $desk->pdo->prepare('INSERT INTO invoices (id,tenant,customer,total) VALUES (?,?,?,?)')
@@ -205,12 +255,7 @@ try {
     verify(!$desk->say($wire)->isAnswer() && $desk->findInvoice->runs === 1, 'Independent server revocation');
     verify($restart->register($bind($digest), 5) === PersistenceOutcome::Replayed, 'Replay');
     verify($restart->register($bind(str_repeat('f', 64)), 5) === PersistenceOutcome::Conflict, 'Conflicting replay');
-    verify((new DatabaseBudgetStore($db->open()))->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Replay, 'Reservation replay');
-    $held = $db->open()->executeQuery("SELECT state FROM kc_ai_reservation WHERE tenant_id = 'tenant-a' AND invocation_id = 'inv-1' AND attempt_id = 'attempt-inv-1' AND actual_micros IS NULL");
-    verify($held->fetchFirstColumn() === ['held_unknown'], 'Persistent unknown charge');
-    verify($provider->calls === 1, 'Effect count');
-    verify($connection->executeQuery('SELECT reserved_micros FROM kc_ai_budget')->fetchFirstColumn() === [60], 'Persistent hold');
-    echo "PASS invoice=42 inference=1 mcp_read=1 revoked_retry=denied agent=succeeded outbox=closed replay=1 conflict=1 held_micros=60\n";
+    echo "PASS invoice=42 inference=1 mcp_read=1 revoked_retry=denied agent=succeeded outbox=closed replay=1 conflict=1 settled_micros=7\n";
 } finally {
     $db->remove();
 }

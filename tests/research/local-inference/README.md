@@ -10,7 +10,7 @@ Place the four worktrees in sibling directories named ai-knowledge,
 ai-platform, ai-agent and mcp. Install locked Composer dependencies including
 development dependencies in ai-platform and mcp. The experiment loads the existing
 Agent SQLite proof fixtures and MCP codec from source. Run on Linux x86-64
-with PHP 8.4, PDO SQLite, mbstring, Python 3.10+, GNU timeout and psql 17.
+with PHP 8.4, PDO SQLite, Sodium, mbstring, Python 3.10+, GNU timeout and psql 17.
 Use the official checksummed DevKit for each repository's separate gates.
 
 Provide a new isolated PostgreSQL 17 cluster on IPv4 loopback. Install
@@ -60,11 +60,25 @@ read, without a distributed transaction or a general exactly-once guarantee.
 
 ## Tested development inputs
 
-The operational read used the component commits in the integration record
-below with PHP 8.4.29, PostgreSQL 17.12 and pgvector 1.0.0. The expected
-trace has one inference, one MCP read, one closed intent, a denied retry,
-a replay, a conflict and 60 synthetic micro-units held with unknown cost.
-This opt-in test runs separately from the Knowledge draft CI.
+Run two independent processes with fresh SQLite databases. Both use
+GovernedInferenceExecutor and a synthetic host tariff of seven micro-units.
+The host signs an attempt-bound receipt with a disposable key. No fee is
+derived from model output or token counts. Neither case bills a provider.
+
+| Receipt timing | Expected operational trace |
+| --- | --- |
+| Late | Withhold the validated response. Retain 60 with unknown actual cost. Persist the late receipt, reconcile once and replay from a fresh connection. No Agent intent or MCP read. |
+| Timely | Confirm seven units, expose the validated result, then allow one MCP read. Verify the closed intent, denied retry and conflicting replay. |
+
+Each case exercises a foreign-tenant refusal and a duplicate reservation.
+Exactly one model call per case is allowed. The two processes together run
+two inferences. The PHP consumer accepts the timing argument after the CLI
+and model paths. Use the Python driver for digest checks and SQL controls.
+
+The operational runs used the component commits listed below with PHP 8.4.29,
+PostgreSQL 17.12 and pgvector 1.0.0. The model runs on CPU. This opt-in test
+runs separately from the Knowledge draft CI. The historical manual budget
+flow below is retained only as a record of the earlier experiment.
 
 ## Static analysis with actual development dependencies
 

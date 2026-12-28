@@ -45,10 +45,11 @@ def main():
         raise SystemExit("Retrieval or isolation mismatch; inference refused")
     print("PASS tenant, actor switch and restore, scan limit, tie, stale revision, revocation and tombstone", flush=True)
     child = {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "PHPRC") if k in os.environ}
-    subprocess.run(
-        ["php", str(HERE / "probe.php"), cli, model], input=rows[6] + "\n",
-        check=True, text=True, timeout=40, env=child,
-    )
+    for timing in ("late", "timely"):
+        subprocess.run(
+            ["php", str(HERE / "probe.php"), cli, model, timing], input=rows[6] + "\n",
+            check=True, text=True, timeout=40, env=child,
+        )
 
 
 if __name__ == "__main__":

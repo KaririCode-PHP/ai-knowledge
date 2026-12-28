@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Replace manual budget writes in the local inference experiment with
+  governed dispatch. Check timely and late synthetic receipts, withholding
+  results until settlement and preventing duplicate inference.
+
 - Gate the local MCP read with the Agent checkpoint and single-use outbox
   adapters. Verify expiry, recovery, completion, replay and revocation.
 
