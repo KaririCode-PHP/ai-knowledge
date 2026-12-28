@@ -16,6 +16,7 @@ use KaririCode\AI\Platform\Budget\BudgetDecision;
 use KaririCode\AI\Platform\Budget\BudgetEntry;
 use KaririCode\AI\Platform\Budget\BudgetScope;
 use KaririCode\AI\Platform\Budget\Reservation;
+use KaririCode\AI\Platform\Budget\ReservationKey;
 use KaririCode\AI\Platform\Chat\BoundedChatModel;
 use KaririCode\AI\Platform\Chat\CapabilitySet;
 use KaririCode\AI\Platform\Chat\ChatCapability;
@@ -100,9 +101,10 @@ try {
     $connection = $db->open();
     $connection->executeStatement(file_get_contents($root . '/ai-platform/resources/database/budget.sql'));
     $connection->executeStatement('INSERT INTO kc_ai_budget (tenant_id,currency,price_revision,limit_micros) VALUES (?,?,?,?)', ['tenant-a','USD','synthetic',60]);
+    $connection->executeStatement('INSERT INTO kc_ai_invocation_budget (tenant_id,invocation_id,currency,price_revision,limit_micros) VALUES (?,?,?,?,?)', ['tenant-a','inv-1','USD','synthetic',60]);
     $fixture = new CheckpointFixture();
     $scope = new BudgetScope(tenant: 'tenant-a', currency: 'USD', priceRevision: 'synthetic');
-    $reservation = Reservation::create(scope: $scope, id: 'attempt-inv-1', invocation: 'inv-1', ceiling: 60);
+    $reservation = Reservation::create(scope: $scope, key: new ReservationKey(id: 'attempt-inv-1', invocation: 'inv-1', attempt: 'attempt-1'), ceiling: 60);
     $store = new DatabaseBudgetStore($connection);
     verify($store->apply('tenant-b', BudgetEntry::reserve($reservation)) === BudgetDecision::Denied, 'Foreign budget');
     verify($store->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Apply, 'Reservation');
@@ -152,6 +154,8 @@ try {
     verify($restart->register($bind($digest), $fixture->at) === ProofOutcome::Replayed, 'Replay');
     verify($restart->register($bind(str_repeat('f', 64)), $fixture->at) === ProofOutcome::Conflict, 'Conflicting replay');
     verify((new DatabaseBudgetStore($db->open()))->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Replay, 'Reservation replay');
+    $held = $db->open()->executeQuery("SELECT state FROM kc_ai_reservation WHERE tenant_id = 'tenant-a' AND invocation_id = 'inv-1' AND attempt_id = 'attempt-1' AND actual_micros IS NULL");
+    verify($held->fetchFirstColumn() === ['held_unknown'], 'Persistent unknown charge');
     verify($provider->calls === 1 && $connection->executeQuery('SELECT effect_count FROM kc_ai_effect_proof')->fetchFirstColumn() === [1], 'Effect count');
     verify($connection->executeQuery('SELECT reserved_micros FROM kc_ai_budget')->fetchFirstColumn() === [60], 'Persistent hold');
     echo "PASS invoice=42 inference=1 mcp_read=1 revoked_retry=denied synthetic_effect=1 replay=1 conflict=1 held_micros=60\n";
