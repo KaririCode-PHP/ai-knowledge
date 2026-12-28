@@ -38,11 +38,12 @@ def main():
     rows = sql.stdout.splitlines()
     expected = [
         "1.0.0", "0", "0", "after-incomplete", "1", "after-stale",
-        "Invoice 42 is paid.", "after-read", "after-revocation", "after-tombstone",
+        "Invoice 42 is paid.", "after-read", "after-actor-switch",
+        "Invoice 42 is paid.", "after-actor-restore", "after-revocation", "after-tombstone",
     ]
     if rows != expected:
         raise SystemExit("Retrieval or isolation mismatch; inference refused")
-    print("PASS tenant, scan limit, tie, stale revision, revocation and tombstone", flush=True)
+    print("PASS tenant, actor switch and restore, scan limit, tie, stale revision, revocation and tombstone", flush=True)
     child = {k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "PHPRC") if k in os.environ}
     subprocess.run(
         ["php", str(HERE / "probe.php"), cli, model], input=rows[6] + "\n",

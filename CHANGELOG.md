@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Exercise same-tenant actor isolation and restoration before local inference.
+
 - Record the isolated Exception 3 compatibility experiment and verify the
   K1 decimal transfer corpus with the existing independent C oracle in CI.
 

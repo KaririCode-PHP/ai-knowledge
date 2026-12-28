@@ -91,3 +91,28 @@ known synthetic structured response can exercise the PHP consumer and
 its rejection controls independently of model inference. Such a process
 fixture is not an LLM or PostgreSQL admission result. The original model
 run above remains a separate historical observation.
+
+## Integrated replay on 2026-12-28
+
+The disposable PostgreSQL 17.12 cluster used authenticated IPv4 loopback,
+pgvector 1.0.0 and the non-owner research role. With the same tenant and
+the original actor predicate, switching the session actor to an ungranted
+principal returned neither a candidate nor source bytes. Restoring the
+original actor restored the authorized read. Omitting the switch in a
+disposable control copy made the driver refuse inference.
+
+The checked Qwen and llama.cpp artifacts above ran on CPU with PHP 8.4.29,
+Platform `0d5d9192765c7cbd5d55ee253df5a109b69bea87`,
+Agent `60d2e181aafe8236aa222773f785949fd741c375` and
+MCP `c48a6db8e8b7b98be3fa01e24a8bded7f7a2058f`.
+One inference yielded invoice 42, one MCP read succeeded and the revoked
+retry was denied. The independent Agent fixture recorded one effect, one
+replay and one conflict. The manual reservation retained 60 micro-units
+with unknown actual cost. This exercise uses the committed Knowledge lock,
+fixed vectors and test fixtures. It does not exercise governed dispatch,
+concurrent revocation or a production Knowledge runtime.
+
+Separately, the isolated Exception 3 experiment's 2,004-row output passed
+the ordered single-user PostgreSQL transfer diagnostic, including the
+rounding divergence and the deliberate one-row mismatch. This transfer
+test cannot establish tenant isolation.

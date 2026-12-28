@@ -28,6 +28,15 @@ EXECUTE materialize('tenant-a','books','actor-a','fixture-v1',1,2);
 SELECT 'after-stale';
 EXECUTE materialize('tenant-a','books','actor-a','fixture-v1',1,1);
 SELECT 'after-read';
+-- Same tenant, different authenticated actor. Even a supplied actor-a
+-- predicate must not recover actor-a's grant through either query.
+SET LOCAL k1.actor = 'actor-b';
+EXECUTE nearest('tenant-a','books','actor-a','fixture-v1','[1,0]',2);
+EXECUTE materialize('tenant-a','books','actor-a','fixture-v1',1,1);
+SELECT 'after-actor-switch';
+SET LOCAL k1.actor = 'actor-a';
+EXECUTE materialize('tenant-a','books','actor-a','fixture-v1',1,1);
+SELECT 'after-actor-restore';
 RESET ROLE;
 UPDATE k1_grants SET allowed=false WHERE tenant='tenant-a' AND corpus='books' AND actor='actor-a';
 SET LOCAL ROLE k1_reader;
