@@ -30,7 +30,7 @@ The driver checks the CLI and model digests. No model files are distributed.
 
 Run from this directory with the extracted libraries on LD_LIBRARY_PATH.
 
-    python3 -O run.py /absolute/path/llama-cli /absolute/path/model.gguf
+    python3 run.py /absolute/path/llama-cli /absolute/path/model.gguf
 
 ## Scope of the evidence
 
@@ -62,3 +62,32 @@ Expected output includes one inference, one authorized read, a denied
 retry, one synthetic effect, one replay, one conflicting key and a hold
 of 60 synthetic micro-units. No actual fee is inferred from the hold.
 This opt-in test is separate from the Knowledge draft CI.
+
+## Static analysis with actual development dependencies
+
+This probe depends on source and development fixtures from three separate
+worktrees. A package-only install cannot resolve those classes; do not
+suppress them or add unpublished packages to the Knowledge runtime lock.
+Check out the exact development candidates below and install their locked
+dependencies (including dev autoloading). In particular, use a full MCP
+checkout: its distribution archive omits the test fixtures.
+
+| Project | Candidate used for the dependency analysis |
+| --- | --- |
+| Platform | `64d0efc44bc3d08af05dd30b536405b3fa77f12d` |
+| Agent | `883564f4eee0f97a344274bc72e20320a4179646` |
+| MCP | `c4615e27187bcaaa1a8b956a5e29b2c8f36e6d2b` |
+
+From the Knowledge root, with the admitted DevKit 1.14.2:
+
+```bash
+KC_AI_RESEARCH_ROOT=/path/to/sibling/worktrees kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G --autoload-file=tests/research/local-inference/dependencies.php
+```
+
+The analysis retains the root configuration and all its paths. The
+bootstrap registers actual Composer and fixture classes; it introduces no
+stubs or ignored diagnostics. A deterministic local process returning the
+known synthetic structured response can exercise the PHP consumer and
+its rejection controls independently of model inference. Such a process
+fixture is not an LLM or PostgreSQL admission result. The original model
+run above remains a separate historical observation.

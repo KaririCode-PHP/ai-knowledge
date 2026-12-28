@@ -38,6 +38,7 @@ use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\ValueObject\JsonObject;
 
+/** @phpstan-assert true $ok */
 function verify(bool $ok, string $stage): void
 {
     if (!$ok) {
@@ -45,11 +46,9 @@ function verify(bool $ok, string $stage): void
     }
 }
 
-$root = dirname(__DIR__, 4);
-$loader = require $root . '/ai-platform/vendor/autoload.php';
-$loader->addPsr4('KaririCode\\AI\\Agent\\Tests\\', $root . '/ai-agent/tests');
-$loader->addPsr4('KaririCode\\AI\\Agent\\', $root . '/ai-agent/src');
-require $root . '/mcp/vendor/autoload.php';
+$root = require __DIR__ . '/dependencies.php';
+verify(is_string($root), 'Research dependency root');
+verify(3 === count($argv), 'Expected executable and model paths');
 $source = trim((string) fgets(STDIN));
 verify($source === 'Invoice 42 is paid.', 'Unexpected synthetic source');
 $provider = new class ($argv[1], $argv[2]) implements ChatProvider {
@@ -69,12 +68,13 @@ $provider = new class ($argv[1], $argv[2]) implements ChatProvider {
         $cmd = ['timeout', '-k', '2', '30', $this->cli, '-m', $this->weights, '-t', '3', '-c', '512', '-n', '32',
             '--temp', '0', '--seed', '1', '--no-display-prompt', '-no-cnv', '-p', $prompt,
             '--grammar', 'root ::= "{\\"number\\":" [0-9]+ "}"'];
+        $libraries = getenv('LD_LIBRARY_PATH');
         $child = proc_open(
             $cmd,
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
             null,
-            ['PATH' => getenv('PATH'), 'LD_LIBRARY_PATH' => getenv('LD_LIBRARY_PATH') ?: ''],
+            ['PATH' => getenv('PATH'), 'LD_LIBRARY_PATH' => false === $libraries ? '' : $libraries],
         );
         verify(is_resource($child), 'Local provider startup');
         $raw = stream_get_contents($pipes[1], 513);
@@ -99,12 +99,15 @@ $db = ProofConnection::sqlite();
 try {
     $db->provision();
     $connection = $db->open();
-    $connection->executeStatement(file_get_contents($root . '/ai-platform/resources/database/budget.sql'));
+    $budgetSql = file_get_contents($root . '/ai-platform/resources/database/budget.sql');
+    verify(is_string($budgetSql), 'Budget fixture SQL');
+    $connection->executeStatement($budgetSql);
     $connection->executeStatement('INSERT INTO kc_ai_budget (tenant_id,currency,price_revision,limit_micros) VALUES (?,?,?,?)', ['tenant-a','USD','synthetic',60]);
     $connection->executeStatement('INSERT INTO kc_ai_invocation_budget (tenant_id,invocation_id,currency,price_revision,limit_micros) VALUES (?,?,?,?,?)', ['tenant-a','inv-1','USD','synthetic',60]);
     $fixture = new CheckpointFixture();
     $scope = new BudgetScope(tenant: 'tenant-a', currency: 'USD', priceRevision: 'synthetic');
     $reservation = Reservation::create(scope: $scope, key: new ReservationKey(id: 'attempt-inv-1', invocation: 'inv-1', attempt: 'attempt-1'), ceiling: 60);
+    verify(null !== $reservation, 'Reservation identity');
     $store = new DatabaseBudgetStore($connection);
     verify($store->apply('tenant-b', BudgetEntry::reserve($reservation)) === BudgetDecision::Denied, 'Foreign budget');
     verify($store->apply('tenant-a', BudgetEntry::reserve($reservation)) === BudgetDecision::Apply, 'Reservation');
@@ -126,10 +129,16 @@ try {
     $call = $reader->read($wire);
     verify($call instanceof Request && $call->method === 'tools/call', 'MCP request');
     verify(!($reader->read(str_replace('"id":42', '"id":42,"id":99', $wire)) instanceof Request), 'Ambiguous arguments');
-    $digest = RequestDigest::of($call->params->members['name'], $call->params->members['arguments']);
+    $tool = $call->params->members['name'] ?? null;
+    $arguments = $call->params->members['arguments'] ?? null;
+    verify(is_string($tool) && $arguments instanceof JsonObject, 'Typed MCP arguments');
+    $digest = RequestDigest::of($tool, $arguments);
     $bind = static function (string $hash) use ($fixture): InvocationCheckpoint {
         $target = InvocationTarget::fromDigest(action: 'read', resource: 'invoice/42', tool: 'find_invoice', argumentsDigest: $hash);
+        verify(null !== $target, 'Invocation target');
         $binding = AuthorizationBinding::capture(context: $fixture->context, target: $target, expiresAt: new DateTimeImmutable('@100'), at: $fixture->at);
+
+        verify(null !== $binding, 'Authorization binding');
 
         return InvocationCheckpoint::proposed($fixture->record()->identity, $binding);
     };

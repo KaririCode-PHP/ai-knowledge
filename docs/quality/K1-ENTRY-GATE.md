@@ -91,6 +91,27 @@ verify an exact out-of-bound numeric source and staged midpoint rounding
 without modifying the original lexeme. PHP 8.5 reproduction is pending.
 This closes the Serializer entry dependency only, not the full K1 gate.
 
+## Dependency and research refresh — 2026-12-28
+
+The current lock selects [Serializer 4.0.1](https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.1),
+commit `ea9933f7cb4df7059df6058733715f198a2798ad`. No other locked package
+changed. PHP 8.4.29 reproduced all 2,004 transfer rows with the same SHA-256
+listed above; the independent C oracle matched them all. The three dependency
+conformance tests (32 assertions) passed. The published Exception 3.0.0
+registry now records AIK 5900–5999, but the installed Exception 2.2.2 lock
+still lacks that allocation; its dependency migration remains blocked by
+Serializer's released Exception constraint.
+
+The optional cross-repository experiment now checks the actual nullable and
+mixed values before use. With the three exact development dependencies and
+real fixture classes described in its README, DevKit 1.14.2 PHPStan max
+analyzed the unchanged root paths: zero errors (143 without the dependency
+bootstrap on the previous candidate). A deterministic local response process
+passed the synthetic read, replay and budget-hold trace; wrong structured
+value, missing terminal marker and failed process were rejected. These are
+consumer and dependency diagnostics, not a new real LLM or database run.
+No runtime entry or admission is declared.
+
 ## Runtime acceptance criteria (planned)
 
 | Test | Requirement / negative control | Evidence needed |
