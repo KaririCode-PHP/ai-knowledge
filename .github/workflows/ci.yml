@@ -66,3 +66,11 @@ jobs:
           python tests/validate_schemas.py
           python tests/research/test-transfer-log.py
           python tests/research/test-k1-boundaries.py
+      - name: Check staged binary32 transfer (no database)
+        run: |
+          cd tests/research
+          python3 generate-k1-transfer.py "$RUNNER_TEMP/k1-input"
+          php k1-quantization.php "$GITHUB_WORKSPACE/vendor/autoload.php" < "$RUNNER_TEMP/k1-input" > "$RUNNER_TEMP/k1-output"
+          test "$(wc -l < "$RUNNER_TEMP/k1-output")" -eq 2004
+          cc -std=c11 -Wall -Wextra -Werror k1-transfer.c -o "$RUNNER_TEMP/k1-transfer"
+          "$RUNNER_TEMP/k1-transfer" < "$RUNNER_TEMP/k1-output"

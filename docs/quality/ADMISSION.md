@@ -1,6 +1,6 @@
 # Admission plan
 
-Current normative target: Specification 4.10.0 (§§8, 17, 19, 24, 29–32),
+Development review target: Specification 4.10.1 (§§8, 17, 19, 24, 29–32),
 ARFA 1.3 and OWASP ASVS 5.0. The previous manifest declaration remains 4.9.0
 pending verification of the newer target. This is a plan, not a release quality
 record. E-097 governs the separate portal scope, not this PHP component. E-098
@@ -15,11 +15,11 @@ no owner G6 policy, does not select a scanner or relax the existing gates.
 | Performance | Algorithmic audit; measured lanes when required, reproducible benchmark | NOT_RUN — no runtime or performance claim |
 | Security | Official security scan and secret scan; applicable ASVS evidence | Runtime security NOT_RUN; document secret scan separately |
 | Architecture | ARFA level reviewer and behavioral evidence, fail-closed admission | NOT_RUN; level not declared |
-| Supply chain | Pinned tools/locks; verified PHAR; read-only CI; SHA-pinned actions; dependency audit, SBOM, admitted artifact provenance and signed tag | NOT_RUN; no runtime dependencies or release yet; draft CI pending |
+| Supply chain | Pinned tools/locks; verified PHAR; read-only CI; SHA-pinned actions; dependency audit, SBOM, admitted artifact provenance and signed tag | Draft CI verifies tool provenance and the package lock. Release admission remains NOT_RUN |
 
 ## Development CI provenance
 
-The development workflow verifies the admitted DevKit 1.13.0 PHAR before
+The development workflow verifies the admitted DevKit 1.14.0 PHAR before
 executing it: the versioned signed tag object, exact source commit, PHAR and
 bundle digests, and the build attestation restricted to the official DevKit
 main-branch CI workflow and GitHub-hosted runners. It uses a GitHub CLI 2.108.0
@@ -30,7 +30,7 @@ The [official DevKit release documentation](https://github.com/KaririCode-PHP/de
 explains the consumer verification process. Runtime and DevKit dependency
 locks and the existing development gates remain unchanged.
 
-The adopted toolchain embeds Specification 4.10.0. The development
+The pinned development toolchain targets Specification 4.10.1. The development
 workflow verifies the exact published tag, source commit and PHAR and
 attestation bundle digests. This strengthens engineering-tool provenance only.
 It neither admits the component nor declares an ARFA/ASVS level, supplies the

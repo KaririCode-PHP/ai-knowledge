@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Record the isolated Exception 3 compatibility experiment and verify the
+  K1 decimal transfer corpus with the existing independent C oracle in CI.
+
 - Accept LF and CRLF in K1 boundary transcripts. Reject bare carriage returns
   and non-record separators before counting database observations.
 

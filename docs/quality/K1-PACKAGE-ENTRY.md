@@ -49,9 +49,8 @@ settings (§31.1); inspect the actual implementation before claiming N/A.
 
 Root tool configurations mirror the reviewed PHP package pattern: PHPStan max
 and strict rules, Psalm 1, PER-CS3x0, PHPUnit strict failures, mutation floors
-80/80, and an empty complexity baseline (no exemptions). The current admitted DevKit 1.13.0 is
-pinned by verified release provenance and digest; root policy and locks remain
-unchanged. The Composer `security:preflight` script
+80/80, and an empty complexity baseline (no exemptions). The development workflow pins DevKit 1.14.0
+and verifies release provenance and the artifact digest. The Composer `security:preflight` script
 runs dependency and secret checks; it is not G6. `composer security` invokes
 `kcode security:scan` and needs the independently approved owner policy and
 provider configurations, their separate digests, the exact candidate revision
@@ -61,6 +60,29 @@ The root configurations can be exercised with a disposable diagnostic fixture,
 which proves configuration wiring only. The absence of runtime types means
 coverage, mutation, conformance, architecture, performance and runtime security
 cannot be declared passed. Preserve all thresholds when real runtime code arrives.
+
+## Exception 3 compatibility experiment (2026-12-28)
+
+The locked Exception 2.2.2 lacks AIK. The published Exception 3.0.1
+distribution includes AIK 5900–5999, but both this manifest and Serializer
+4.0.1 currently require Exception 2.x. Keep this lock until a compatible
+Serializer release is independently admitted and selected.
+
+In a disposable copy of Knowledge `ee395f8`, hold Contract at 2.17.2.
+Select Exception 3.0.1 from Packagist and mirror the checkout of
+[Serializer PR 25](https://github.com/KaririCode-PHP/serializer/pull/25)
+at `daad84dacee945cb16f69f33cb8906974b7b30cb` through a temporary Composer
+path repository. Only those two dependencies changed. Do not commit the
+experimental manifest or lock.
+
+PHP 8.4.29 and PHPUnit 11.5.56 ran the conformance suite (3 tests,
+32 assertions). The seven shape and storage cases in
+`tests/research/check_k1_bounds.py` passed. Run `generate-k1-transfer.py`
+once with a destination path. Feed those tokens to `k1-quantization.php`
+with each installation's autoloader. Both produced identical 2,004-row TSV
+files (SHA-256 `8aee5895e1241fdfa763a3b5552307eb280b2f606e23b97909d9b8b272cb1d49`).
+The C transfer oracle agreed on all rows. This checks decimal round trips
+on this host, not PostgreSQL storage, release provenance or runtime admission.
 
 ## Entry status
 

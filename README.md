@@ -199,7 +199,7 @@ mandatory dependencies on them.
 
 See the [admission plan](docs/quality/ADMISSION.md) and [K1 package entry
 record](docs/quality/K1-PACKAGE-ENTRY.md). The candidate CI pins signed DevKit
-1.14.0 with Specification 4.10.1; the latest signed [Specification 4.10.3](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
+1.14.0 with Specification 4.10.1; the signed [Specification 4.10.3](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
 is available for the forthcoming runtime review. The retained manifest
 declaration has not been promoted. Documentation and schema validation
 are not runtime certification.
