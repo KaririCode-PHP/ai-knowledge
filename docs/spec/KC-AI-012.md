@@ -38,8 +38,8 @@ It does not decide what is true, it does not call a model, and it does not split
   document. Access MUST be checked before the search, and again immediately before a text is handed out. The tenant and the
   corpus MUST limit every statement that reads or writes. The database MUST enforce the same limits on its own. A revocation MUST
   come to its end: readings that start after it MUST NOT hold it back. The application MUST be able to record each refusal with
-  its reason, while the caller learns no more than that it was refused. A cache, where there is one, MUST be separate for each
-  tenant, access scope, corpus and revision.
+  its reason, while the caller learns no more than that it was refused, neither from the answer nor from its time. A cache, where
+  there is one, MUST be separate for each tenant, access scope, corpus and revision.
 - **KC-AI-012-R03, embedding spaces.** Vectors of different spaces MUST NOT be compared or stored in one corpus revision. An
   unknown space MUST be refused before a distance is computed. The limits and the rounding of
   [ADR-003](../adr/ADR-003-k1-storage-and-retrieval-domain.md) apply. A distance is not a probability and does not show that a
@@ -60,7 +60,7 @@ It does not decide what is true, it does not call a model, and it does not split
 | R01 | Everything | |
 | R02 | Everything; there is no cache | |
 | R03 | L2 distance, exact search, PostgreSQL with pgvector | Other metrics, approximate indexes, text search |
-| R04 | Everything for one document at a time | A job that builds a new corpus revision beside the old one |
+| R04 | Everything for one document at a time | A job that fills a new corpus beside the old one |
 | R05 | Linkage, integrity and access; every citation is `unverified` | A verifier that supports or contradicts a claim |
 
 ## Trust
@@ -111,4 +111,4 @@ This is what the library does for each principle at level 1. The level itself is
 | P2, a pipeline that runs in one request | A search passes the grant, the row policies and the scan within its budget, in this order. A text passes the grant, the locks and the digests again before it is handed out |
 | P3, rules that follow the numbers | Not here; level 1 only recommends it. The application sets the budget of each search, and the event of a call tells it how long the search took |
 | P4, independence of protocols | `ScopedRetrieval` is an interface, and the values know no database. SQL is only in `src/Integration` |
-| P5, observability of each request | `KnowledgeCallFinished` after each call: who asked, how it ended, how long it took, and the invocation that leads to the trace of the application. Each failure has a code |
+| P5, observability of each request | `KnowledgeCallFinished` after each call: who asked, how it ended and how long it took. The listener runs inside the request, so it can add the time and the trace of the application. Each failure has a code |

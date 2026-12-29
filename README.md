@@ -229,7 +229,7 @@ if ($published?->sourceRevision !== $document->revision) {
 | --- | --- |
 | `Stored` | This revision, with all its chunks |
 | `Replayed` | This revision. An earlier attempt had stored it already |
-| `Conflict` | Another revision than the one in `replaces`. Read the source again |
+| `Conflict` | Another revision than the one in `replaces`. Begin again with `published()`, then read the source |
 | `Withdrawn` | Nothing. The document was taken out |
 | `Denied` | What it showed before. The job may not write to this corpus |
 | `IncompatibleSpace` | What it showed before. The vectors are of another model than those of the corpus |
@@ -251,7 +251,7 @@ everything is refused.
 Inside the tenant, a grant opens one corpus to one actor. Your application decides who gets it, and writes it down with
 `CorpusGrants::allow()`. It ends when `CorpusGrants::revoke()` returns true: a text that is being handed out at that
 moment is waited for, and no later one is handed out. It returns false, and changes nothing, when nobody is signed in or a
-name cannot exist.
+name cannot exist. When it throws, the right may still be there, so repeat the call.
 
 The database enforces the same rules a second time. The tables have row-level security, which also binds their owner. Each
 call is one transaction that takes on a role without rights of its own, for this tenant and this actor only. When the login

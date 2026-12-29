@@ -14,14 +14,16 @@ use KaririCode\AI\Knowledge\Enum\KnowledgeOperation;
  * subject of the identity, so a log of these events is a log about persons.
  *
  * - $outcome is the name of the answer (`Stored`, `TimeLimitReached`), `Done` for an answer without a name, `None` when there
- *   was nothing, `Refused` together with $obstacle, or `Failed` together with $failureClass.
+ *   was nothing, `Refused` together with $obstacle, or `Failed` together with $failureClass: the call threw. After a lost
+ *   connection its step may be done all the same.
+ * - It has no time of day, and after `allow()` and `revoke()` not the actor whose right changed. The listener adds both.
  * - A name is null when the call has none, and when it was given in a form that no stored name can have.
  *
  * Preconditions: none. The library creates it.
  *
  * Thread-safety: immutable, so safe to share.
  *
- * Side effects: none. A listener that throws an exception changes nothing.
+ * Side effects: none. The answer of the call waits for the listener. One that throws an exception changes nothing.
  *
  * Example:
  *

@@ -102,6 +102,9 @@ $connection = (new ConnectionFactory())->createConnection(new ConnectionParams(
 ));
 ```
 
+When the database is on another host, pass `tlsCaFile` too, the file of the authority that signed its certificate. The connection is
+then encrypted and goes to that server, or it does not open. Without it nobody checks which server answers.
+
 In the next steps `$connection` belongs to the login that the step names, and `$context` is the `ContextStorage` of the request
 or of the job.
 
@@ -258,9 +261,15 @@ An attempt that is repeated after a lost answer gives `Replayed` when the first 
 
 - **Use the primary server.** `materialize()` locks rows, and a standby refuses that.
 - **Let nothing wait for long.** A call waits at most five seconds for each lock that another transaction holds. Then it fails with the
-  SQLSTATE `55P03`.
+  SQLSTATE `55P03`. A job that stores a document is such a transaction, and readings of that document wait for it.
+- **Repeat a revocation until it answers.** `revoke()` waits for what the actor is doing with this right. When it throws, the right
+  may still be there. Jobs that overlap and take longer than five seconds each keep it from ending, so stop the jobs of that account
+  first. Do not delete the row with a statement of your own: only the methods of the library take a place in front of later readings.
 - **Record what was refused.** Pass a function as `listener` to the three classes of this guide, and write the events with an
-  `obstacle` to your log. The caller does not learn whether a text is missing or not permitted; these events say it.
+  `obstacle` to your log. The caller does not learn whether a text is missing or not permitted; these events say it. Add the time
+  and the request, and for `allow()` and `revoke()` the actor and the right that you changed: the event has none of these. The
+  answer waits for your function, so keep it short. Report its errors yourself, because the library drops them. Names come from
+  outside, so write them as JSON.
 - **Watch the time of a search.** It compares the question with every chunk of the corpus revision. The
   [measurement](../quality/EXACT-SEARCH.md) says what that costs.
 - **Back up as a superuser or with `BYPASSRLS`.** For any other role the rules hide rows, and `pg_dump` stops instead of leaving them out.
@@ -282,7 +291,7 @@ A refusal is a normal answer. Your code should have a branch for it.
 | `RetrievalRefusal::TimeLimitReached` | The search took longer than `milliseconds` | The same |
 | `MaterializationRefusal::Unavailable` | The right, the document or this revision is gone | Leave the passage out |
 | `MaterializationRefusal::IntegrityMismatch` | Somebody changed the stored row | Leave the passage out and look into it |
-| `IngestionOutcome::Conflict` | Another revision is visible than the one you named | Read the source again and start from there |
+| `IngestionOutcome::Conflict` | Another revision is visible than the one you named | Begin again: ask `published()`, then read the source |
 | `IngestionOutcome::Denied` | The job has no right to write this corpus | Check the grants |
 
 An exception means that the call could not be done:

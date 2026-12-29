@@ -25,7 +25,8 @@ an incomplete search returns.
    `ValueObject/` know no SQL, no PDO and no framework. The laboratory of ADR-003 keeps its place: it is the application that
    uses the adapter.
 2. **Nobody passes a tenant.** The adapter reads the identity from the context of the request. Its subject is the actor, its
-   claim `tenant_id` is the tenant. No method takes either. Without both, nothing is sent to the database.
+   claim `tenant_id` is the tenant. No method takes either; `CorpusGrants` takes the actor whose right changes. Without both,
+   nothing is sent to the database.
 3. **Access is a row.** `kc_ai_corpus_grant` says which actor may read or write a corpus of a tenant. The policies of the
    database ask it for every row, and the adapter asks it by name before a search, before a text is handed out and before a
    write. An application keeps its own policy in front of the adapter and turns its result into these rows.
@@ -34,8 +35,8 @@ an incomplete search returns.
    transaction of the application is refused. So is a login that is above the policies or may take on a role that is, and a
    database in which they are switched off.
 5. **A corpus revision has one embedding space.** The first document that is stored fixes the model, its revision and the number of
-   dimensions. A search or a document in another space is refused before a distance is computed. A new embedding model is
-   therefore a new corpus revision or a new corpus, never a mixture.
+   dimensions. A search or a document in another space is refused before a distance is computed. A document is in one revision
+   of a corpus at a time, so a new embedding model is a new corpus beside the old one, never a mixture.
 6. **A document has one visible revision.** Storing a revision names the one that it replaces. If another one is there, nothing
    changes and the answer is a conflict, so a slow job cannot bring back an old text. The old chunks go in the same
    transaction in which the new ones come.
@@ -45,7 +46,9 @@ an incomplete search returns.
    until its transaction ends. A revocation or a withdrawal that committed before that is always seen. One that comes later waits,
    and holds from then on. In front of these row locks stands a queue of advisory locks, one for each grant and each document,
    because PostgreSQL lets new readers share a row while a writer waits for it: a stream of readings could hold a revocation
-   back without an end. In the queue, a reading that starts after the revocation waits behind it.
+   back without an end. In the queue, a reading that starts after the revocation waits behind it. Each right of an actor has a
+   place of its own, so a job that writes does not hold back the end of the right to read. Nobody waits for a document without
+   the right to read it, because the time would tell a stranger that it is there.
 9. **An incomplete search returns no hits.** It says which limit it met. The rows that a stopped scan happened to see have no
    order that means anything.
 10. **What is handed out is checked first.** The text must have the digest that its lineage names, and the lineage must have the
