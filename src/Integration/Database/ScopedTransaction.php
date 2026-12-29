@@ -60,7 +60,34 @@ final readonly class ScopedTransaction
     /** The SQLSTATEs of SET ROLE for a role that was not granted, and for one that does not exist. */
     private const array ROLE_REFUSED = ['42501', '22023'];
 
+    /**
+     * A queue in front of the row locks. PostgreSQL lets a new FOR SHARE join the ones that are there although a DELETE
+     * waits. Here a waiting change comes before every later reader.
+     */
+    private const string QUEUE_READER = 'SELECT pg_advisory_xact_lock_shared(hashtextextended(?, 5900))';
+    private const string QUEUE_CHANGE = 'SELECT pg_advisory_xact_lock(hashtextextended(?, 5900))';
+
     public function __construct(private Connection $connection) {}
+
+    /**
+     * Waits behind every change of this row that waits already.
+     *
+     * @param list<string> $names the kind of the row and its key
+     */
+    public function queueReader(array $names): void
+    {
+        $this->connection->executeQuery(self::QUEUE_READER, [implode("\x1f", $names)])->free();
+    }
+
+    /**
+     * Waits for the readers that are at work, and lets no later one pass.
+     *
+     * @param list<string> $names the kind of the row and its key
+     */
+    public function queueChange(array $names): void
+    {
+        $this->connection->executeQuery(self::QUEUE_CHANGE, [implode("\x1f", $names)])->free();
+    }
 
     /**
      * Runs the work and commits, or changes nothing and throws.
@@ -86,7 +113,9 @@ final readonly class ScopedTransaction
                 return $work();
             });
         } catch (DatabaseException $failure) {
-            throw KnowledgeStorageException::statementFailed($failure instanceof QueryException ? $failure->sqlState : null);
+            $sqlState = $failure instanceof QueryException ? (string) $failure->sqlState : '';
+
+            throw KnowledgeStorageException::statementFailed(1 === preg_match('/\A[0-9A-Z]{5}\z/', $sqlState) ? $sqlState : null);
         }
 
         return $result;

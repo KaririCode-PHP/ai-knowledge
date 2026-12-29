@@ -12,12 +12,21 @@ namespace KaririCode\AI\Knowledge\Tests\Support;
  */
 final readonly class OtherSession
 {
-    /** Fails after five seconds without anybody who waits for this session, so that no race is passed by luck. */
-    private const string UNTIL_SOMEBODY_WAITS = <<<'SQL'
+    private const string SOMEBODY_WAITS = 'SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))';
+
+    /** One session waits for this one, and another one waits behind it. */
+    private const string TWO_WAIT_IN_LINE = <<<'SQL'
+        SELECT FROM pg_locks first, pg_locks second
+        WHERE NOT first.granted AND pg_backend_pid() = ANY (pg_blocking_pids(first.pid))
+          AND NOT second.granted AND first.pid = ANY (pg_blocking_pids(second.pid))
+        SQL;
+
+    /** Fails after five seconds in which the condition did not come true, so that no race is passed by luck. */
+    private const string WAIT_UNTIL = <<<'SQL'
         DO $wait$
         BEGIN
             FOR i IN 1..500 LOOP
-                IF EXISTS (SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))) THEN
+                IF EXISTS (%s) THEN
                     RETURN;
                 END IF;
                 PERFORM pg_sleep(0.01);
@@ -45,12 +54,18 @@ final readonly class OtherSession
     /** Ends the transaction as soon as somebody waits for it. */
     public function commitWhenSomebodyWaits(): void
     {
-        $this->start(self::UNTIL_SOMEBODY_WAITS . '; COMMIT');
+        $this->start(\sprintf(self::WAIT_UNTIL, self::SOMEBODY_WAITS) . '; COMMIT');
+    }
+
+    /** Ends the transaction as soon as a second session waits behind the one that waits for it. */
+    public function commitWhenTwoWaitInLine(): void
+    {
+        $this->start(\sprintf(self::WAIT_UNTIL, self::TWO_WAIT_IN_LINE) . '; COMMIT');
     }
 
     public function rollBackWhenSomebodyWaits(): void
     {
-        $this->start(self::UNTIL_SOMEBODY_WAITS . '; ROLLBACK');
+        $this->start(\sprintf(self::WAIT_UNTIL, self::SOMEBODY_WAITS) . '; ROLLBACK');
     }
 
     /** Sends statements without waiting for their end. */

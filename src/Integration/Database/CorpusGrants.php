@@ -99,6 +99,7 @@ final readonly class CorpusGrants
             role: KnowledgeRole::Grantor,
             caller: $caller,
             work: function () use ($statement, $caller, $corpusId, $actorId, $permission): true {
+                $this->transaction->queueChange(['grant', $caller->tenantId, $corpusId, $actorId]);
                 $this->connection->executeStatement($statement, [$caller->tenantId, $corpusId, $actorId, $permission->value]);
 
                 return true;

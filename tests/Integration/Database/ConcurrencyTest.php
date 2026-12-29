@@ -39,6 +39,19 @@ final class ConcurrencyTest extends DatabaseTestCase
 
     private const string NEW_WITHDRAWN = "INSERT INTO kc_ai_document (tenant_id, corpus_id, document_id, withdrawn_at) VALUES ('acme', 'invoices', 'invoice-42', now())";
 
+    /** The place of a grant and of a document in the queue in front of the row locks. */
+    private const string GRANT_QUEUE = "hashtextextended(concat_ws(chr(31), 'grant', 'acme', 'invoices', 'ana'), 5900)";
+
+    private const string DOCUMENT_QUEUE = "hashtextextended(concat_ws(chr(31), 'document', 'acme', 'invoices', 'invoice-42'), 5900)";
+
+    /** @return iterable<string, array{string, string}> */
+    public static function changesInTheQueue(): iterable
+    {
+        yield 'a revocation' => [self::GRANT_QUEUE, self::REVOKE];
+        yield 'a withdrawal' => [self::DOCUMENT_QUEUE, self::WITHDRAW];
+        yield 'a new revision' => [self::DOCUMENT_QUEUE, self::REPLACE];
+    }
+
     /** @return iterable<string, array{string}> */
     public static function changes(): iterable
     {
@@ -112,6 +125,54 @@ final class ConcurrencyTest extends DatabaseTestCase
         self::assertSame('Invoice 42 is paid.', $evidence->content);
         $other->finish();
         self::assertSame(MaterializationRefusal::Unavailable, $this->retrieval()->materialize($hit->reference, 'question-1'));
+    }
+
+    /**
+     * PostgreSQL lets a new FOR SHARE join the ones that are there although a change waits for them. Without the queue,
+     * readings that overlap would keep a revocation waiting for ever, and hand out the text all that time.
+     */
+    #[Test]
+    #[DataProvider('changesInTheQueue')]
+    public function aReadingThatComesLaterWaitsBehindAChange(string $queue, string $change): void
+    {
+        $this->store();
+        $hit = $this->hits()[0];
+        $reading = self::$database->anotherSession();
+        $reading->begin("SELECT pg_advisory_xact_lock_shared({$queue})");
+        $other = self::$database->anotherSession();
+        $other->start("BEGIN; SELECT pg_advisory_xact_lock({$queue}); {$change}; COMMIT");
+        $other->mustWait();
+        $reading->commitWhenTwoWaitInLine();
+
+        self::assertSame('Unavailable', $this->read($hit));
+        $reading->finish();
+        $other->finish();
+    }
+
+    /** The other half of the queue: these calls take a place in it, before they touch a row. */
+    #[Test]
+    public function theChangesOfTheLibraryWaitForTheReadingsBeforeThem(): void
+    {
+        $this->store();
+        $changes = [
+            [self::DOCUMENT_QUEUE, fn(): bool => IngestionOutcome::Stored === $this->ingestion()->ingest(
+                corpus: Samples::corpus(),
+                document: Samples::document(revision: 'r2'),
+                chunks: Samples::text('Later.'),
+                replaces: new PublishedRevision('1', 'r1'),
+            )],
+            [self::DOCUMENT_QUEUE, fn(): bool => IngestionOutcome::Withdrawn === $this->ingestion()->withdraw('invoices', 'invoice-42')],
+            [self::GRANT_QUEUE, fn(): bool => $this->grants()->revoke('invoices', 'ana', CorpusPermission::Read)],
+        ];
+
+        foreach ($changes as [$queue, $change]) {
+            $reading = self::$database->anotherSession();
+            $reading->begin("SELECT pg_advisory_xact_lock_shared({$queue})");
+            $reading->commitWhenSomebodyWaits();
+
+            self::assertTrue($change());
+            $reading->finish();
+        }
     }
 
     #[Test]

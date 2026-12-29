@@ -223,6 +223,8 @@ final readonly class PgVectorIngestion
 
     private function mayWrite(Caller $caller, string $corpusId): bool
     {
+        $this->transaction->queueReader(['grant', $caller->tenantId, $corpusId, $caller->actorId]);
+
         return null !== $this->one(self::LOCK_GRANT, [$caller->tenantId, $corpusId, $caller->actorId]);
     }
 
@@ -233,6 +235,7 @@ final readonly class PgVectorIngestion
             return IngestionOutcome::IncompatibleSpace;
         }
 
+        $this->transaction->queueChange(['document', ...self::key($incoming)]);
         $visible = self::revision($this->one(self::LOCK_DOCUMENT, self::key($incoming)));
         if (null === $visible) {
             // Not there, withdrawn, or stored by somebody else since the statement above.
@@ -306,6 +309,7 @@ final readonly class PgVectorIngestion
     /** @param array{string, string, string} $document the tenant, the corpus and the document */
     private function markWithdrawn(array $document): IngestionOutcome
     {
+        $this->transaction->queueChange(['document', ...$document]);
         if (0 === $this->connection->executeStatement(self::WITHDRAW_DOCUMENT, $document)
             && 0 === $this->connection->executeStatement(self::NEW_WITHDRAWN_DOCUMENT, $document)) {
             // It is withdrawn already, or somebody stored it between the two statements.

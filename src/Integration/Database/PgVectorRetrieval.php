@@ -235,6 +235,8 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
     /** The grant and the document are locked first. Nothing that a later statement reads can change after that. */
     private function read(Caller $caller, ChunkReference $reference, string $invocationId): Evidence|MaterializationRefusal
     {
+        $this->transaction->queueReader(['grant', $caller->tenantId, $reference->corpusId, $caller->actorId]);
+        $this->transaction->queueReader(['document', $caller->tenantId, $reference->corpusId, $reference->documentId]);
         $source = $this->one(self::LOCK, [
             $caller->tenantId, $reference->corpusId, $caller->actorId, $reference->documentId, $reference->corpusRevision,
         ]);
