@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kariricode.org/schemas/ai/citation.v0.3.0.json",
-  "title": "KaririCode AI Citation",
+  "$id": "https://kariricode.org/schemas/ai/citation.v0.4.0.json",
+  "title": "KaririCode AI Knowledge: citation",
+  "description": "Links an answer to one evidence record. In this version nobody has checked whether the text supports the answer.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -28,13 +29,11 @@
   "properties": {
     "citation_id": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128
+      "pattern": "^cit_[0-9a-f]{64}$"
     },
     "evidence_id": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 128
+      "pattern": "^ev_[0-9a-f]{64}$"
     },
     "invocation_id": {
       "type": "string",
@@ -78,13 +77,12 @@
     },
     "chunk_index": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 9007199254740991
     },
     "content_digest": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$",
-      "minLength": 64,
-      "maxLength": 64
+      "pattern": "^[0-9a-f]{64}$"
     },
     "embedding_model": {
       "type": "string",
@@ -98,128 +96,21 @@
     },
     "embedding_dimensions": {
       "type": "integer",
-      "minimum": 1
-    },
-    "score": {
-      "type": [
-        "number",
-        "null"
-      ],
-      "minimum": 0,
-      "maximum": 1
+      "minimum": 1,
+      "maximum": 16000
     },
     "support_status": {
-      "type": "string",
-      "enum": [
-        "verified",
-        "partial",
-        "unverified",
-        "contradicted"
-      ]
+      "const": "unverified"
     },
     "verification_method": {
-      "type": "string",
-      "enum": [
-        "nli",
-        "llm_judge",
-        "human",
-        "none"
-      ]
+      "const": "none"
     },
     "verification_ref": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "minLength": 1,
-      "maxLength": 255
+      "type": "null"
     },
     "faithfulness_caveat": {
-      "type": "boolean"
+      "const": true,
+      "description": "A text that is quoted may still not support the answer."
     }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "support_status": {
-            "enum": [
-              "verified",
-              "partial",
-              "contradicted"
-            ]
-          }
-        },
-        "required": [
-          "support_status"
-        ]
-      },
-      "then": {
-        "required": [
-          "verification_ref"
-        ],
-        "properties": {
-          "verification_method": {
-            "enum": [
-              "nli",
-              "llm_judge",
-              "human"
-            ]
-          },
-          "verification_ref": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 255
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "verification_method": {
-            "const": "none"
-          }
-        },
-        "required": [
-          "verification_method"
-        ]
-      },
-      "then": {
-        "properties": {
-          "support_status": {
-            "const": "unverified"
-          },
-          "verification_ref": {
-            "type": "null"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "verification_method": {
-            "enum": [
-              "nli",
-              "llm_judge"
-            ]
-          }
-        },
-        "required": [
-          "verification_method"
-        ]
-      },
-      "then": {
-        "required": [
-          "faithfulness_caveat"
-        ],
-        "properties": {
-          "faithfulness_caveat": {
-            "const": true
-          }
-        }
-      }
-    }
-  ]
+  }
 }

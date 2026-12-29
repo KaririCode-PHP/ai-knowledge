@@ -4,105 +4,86 @@ declare(strict_types=1);
 
 namespace KaririCode\AI\Knowledge\ValueObject;
 
+use KaririCode\AI\Knowledge\Core\Caller;
+use KaririCode\AI\Knowledge\Core\LineageFields;
+use KaririCode\AI\Knowledge\Core\Name;
 use KaririCode\Serializer\Core\CanonicalJson;
-use KaririCode\Serializer\Core\StrictJsonReader;
-use KaririCode\Serializer\Exception\MalformedPayloadException;
-use KaririCode\Serializer\ValueObject\JsonObject;
-use KaririCode\Serializer\ValueObject\ObservedJson;
 
 /**
- * @internal ADR-002 lineage only. Neither authorization nor semantic support.
- * The caller supplies the authenticated tenant, configured space and source bytes.
+ * Where a chunk comes from: the twelve fields of ADR-002, and one hash over them.
+ *
+ * The hash is computed here from the values themselves, over their canonical JSON (RFC 8785). It shows that a field or
+ * the text changed. It does not show that the text is true, that the source is genuine or that anybody may read it.
+ *
+ * Preconditions: `of()` returns null unless the tenant has 1 to 128 characters without control characters.
+ *
+ * Thread-safety: immutable, so safe to share.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\AI\Knowledge\ValueObject\Chunk;
+ * use KaririCode\AI\Knowledge\ValueObject\ChunkLineage;
+ * use KaririCode\AI\Knowledge\ValueObject\Corpus;
+ * use KaririCode\AI\Knowledge\ValueObject\EmbeddingSpace;
+ * use KaririCode\AI\Knowledge\ValueObject\SourceDocument;
+ *
+ * $space = EmbeddingSpace::l2(model: 'bge-m3', revision: '2024-07', dimensions: 1024) ?? throw new LogicException();
+ * $corpus = Corpus::of(id: 'invoices', revision: '1', space: $space) ?? throw new LogicException();
+ * $invoice = SourceDocument::of(id: 'invoice-42', reference: 'erp://invoices/42', revision: '7') ?? throw new LogicException();
+ * $hash = static fn(string $text): ?string => ChunkLineage::of(
+ *     tenantId: 'acme',
+ *     corpus: $corpus,
+ *     document: $invoice,
+ *     chunk: Chunk::of(id: 'body', index: 0, content: $text) ?? throw new LogicException(),
+ * )?->provenanceHash;
+ *
+ * assert($hash('Invoice 42 was paid.') === $hash('Invoice 42 was paid.'));
+ * assert($hash('Invoice 42 was paid.') !== $hash('Invoice 42 was not paid.'));
+ * ```
+ *
+ * References: KC-AI-012-R01; ADR-002; RFC 8785.
+ *
+ * @experimental
  */
 final readonly class ChunkLineage
 {
-    private const array IDENTIFIERS = ['tenant_id', 'source_revision', 'corpus_id', 'corpus_revision', 'document_id', 'chunk_id'];
+    /** `sha256:` and the SHA-256 of the canonical JSON, in lower-case hexadecimal. */
+    public string $provenanceHash;
 
     private function __construct(
-        public string $canonicalJson,
-        public string $provenanceHash,
-        public EmbeddingSpace $space,
-    ) {}
-
-    public static function verify(
-        string $json,
-        string $authenticatedTenant,
-        EmbeddingSpace $space,
-        string $sourceBytes,
-    ): ?self {
-        try {
-            // Twelve bounded fields and the claimed digest, two numeric leaves at depth one.
-            $read = StrictJsonReader::readObserved(json: $json, maxInputBytes: 32_768, maxObservationWork: 4, depth: 1);
-        } catch (MalformedPayloadException) {
-            return null;
-        }
-
-        if (! $read->value instanceof JsonObject || ! self::validNumbers($read, $space)) {
-            return null;
-        }
-        $fields = $read->value->members;
-        if (! self::matchesSource($fields, $authenticatedTenant, $space, $sourceBytes)) {
-            return null;
-        }
-        unset($fields['provenance_hash']);
-        $canonical = CanonicalJson::of(new JsonObject($fields));
-        $digest = 'sha256:' . hash('sha256', $canonical);
-
-        return $digest === ($read->value->members['provenance_hash'] ?? null)
-            ? new self(canonicalJson: $canonical, provenanceHash: $digest, space: $space)
-            : null;
+        public string $tenantId,
+        public Corpus $corpus,
+        public SourceDocument $document,
+        public string $chunkId,
+        public int $chunkIndex,
+        public string $contentDigest,
+    ) {
+        $this->provenanceHash = 'sha256:' . hash('sha256', CanonicalJson::of(LineageFields::of($this)));
     }
 
-    /** @param array<array-key, mixed> $fields */
-    private static function matchesSource(array $fields, string $tenant, EmbeddingSpace $space, string $source): bool
+    public static function of(string $tenantId, Corpus $corpus, SourceDocument $document, Chunk $chunk): ?self
     {
-        return self::validIdentifiers($fields)
-            && ($fields['tenant_id'] ?? null) === $tenant
-            && ($fields['embedding_model'] ?? null) === $space->model
-            && ($fields['embedding_revision'] ?? null) === $space->revision
-            && ($fields['content_digest'] ?? null) === hash('sha256', $source);
+        return Name::isValid($tenantId) ? self::in(tenantId: $tenantId, corpus: $corpus, document: $document, chunk: $chunk) : null;
     }
 
-    /** @param non-empty-string $pattern */
-    private static function validText(mixed $value, string $pattern): bool
+    /** @internal The tenant of a caller was checked when the caller was read. */
+    public static function for(Caller $caller, Corpus $corpus, SourceDocument $document, Chunk $chunk): self
     {
-        return \is_string($value) && 1 === preg_match($pattern, $value);
+        return self::in(tenantId: $caller->tenantId, corpus: $corpus, document: $document, chunk: $chunk);
     }
 
-    /** @param array<array-key, mixed> $fields */
-    private static function validIdentifiers(array $fields): bool
+    private static function in(string $tenantId, Corpus $corpus, SourceDocument $document, Chunk $chunk): self
     {
-        if (13 !== \count($fields) || ! self::validText($fields['source_ref'] ?? null, '/\A.{1,512}\z/us')) {
-            return false;
-        }
-        foreach (self::IDENTIFIERS as $key) {
-            if (! self::validText($fields[$key] ?? null, '/\A.{1,128}\z/us')) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static function validNumbers(ObservedJson $read, EmbeddingSpace $space): bool
-    {
-        if (2 !== \count($read->numbers)) {
-            return false;
-        }
-        foreach ($read->numbers as $number) {
-            if (! $number->isInteger()) {
-                return false;
-            }
-            $valid = match ($number->path) {
-                ['chunk_index'] => $number->compareToInteger(0) >= 0 && $number->compareToInteger(9_007_199_254_740_991) <= 0,
-                ['embedding_dimensions'] => 0 === $number->compareToInteger($space->dimensions),
-                default => false,
-            };
-            if (! $valid) {
-                return false;
-            }
-        }
-
-        return true;
+        return new self(
+            tenantId: $tenantId,
+            corpus: $corpus,
+            document: $document,
+            chunkId: $chunk->id,
+            chunkIndex: $chunk->index,
+            contentDigest: $chunk->contentDigest,
+        );
     }
 }

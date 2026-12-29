@@ -9,8 +9,6 @@ includes:
 parameters:
     level: max
     phpVersion: 80400
-    bootstrapFiles:
-        - tests/research/local-inference/dependencies.php
     paths:
         - src
         - tests
