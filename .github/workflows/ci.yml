@@ -1,15 +1,19 @@
-name: Specification draft checks
+# The gates of the KaririCode Specification 4.11.0 (§13.3, §24, §29.1) and its supply chain (§32), run with the official
+# DevKit. Pinned are: the actions by commit SHA, the test database by the digest of its image, the tools of the gates in
+# devkit.php, and kcode by its signed tag, source commit, SHA-256 and attestation.
+name: CI
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: draft-specification-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -20,29 +24,39 @@ env:
   KCODE_BUNDLE_SHA256: 'e326679a4f6493a8ec82fbe7e7dc3b9682a2345cba3b11b306b6bfb13923bd0c'
   KCODE_VERSION: '1.15.0'
   KCODE_SHA256: '27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a'
+  # The throwaway server of each job. The tests create their databases and logins there.
+  KNOWLEDGE_PG_HOST: '127.0.0.1'
+  KNOWLEDGE_PG_PASSWORD: 'owner'
 
 jobs:
-  draft:
-    name: Draft checks (PHP ${{ matrix.php }})
+  gates:
+    name: Gates (PHP 8.4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.4', '8.5']
+    timeout-minutes: 45
+    env:
+      COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_PASSWORD: owner
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: ${{ matrix.php }}
-          coverage: none
+          php-version: '8.4'
+          coverage: pcov
+          extensions: pdo_pgsql, pgsql
           tools: composer:2.11.4
-      - name: Validate manifest and audit the lock
+      - name: Validate the manifest, install the locked runtime and audit it
         run: |
           composer validate --strict
-          composer install --no-interaction --no-plugins --no-scripts
+          composer install --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
           composer audit --locked --abandoned=fail --no-plugins --no-scripts
       - name: Verify and install the admitted DevKit artifact
         env:
@@ -52,39 +66,75 @@ jobs:
         run: |
           kcode --no-docker init
           composer audit --locked --working-dir=.kcode --abandoned=fail --no-plugins --no-scripts
-          kcode --no-docker docs:lint
-          kcode --no-docker secret:scan
-          kcode --no-docker docs:examples:run --json
-          kcode --no-docker security
-          kcode --no-docker run phpunit
-      - name: Check the Framework consumer with pinned AI sources and a synthetic response
+          kcode --no-docker perf:audit
+      - name: The configuration of the specification, without the two levels that a maintainer has to approve
         run: |
-          bash tools/ci/setup-inference.sh
-          kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G
-          provider="$RUNNER_TEMP/synthetic-provider"
-          cat > "$provider" <<'SH'
-          #!/bin/sh
-          echo '{"number":42} [end of text]'
-          SH
-          chmod +x "$provider"
-          for timing in late timely; do
-            echo 'Invoice 42 is paid.' | php tests/research/local-inference/probe.php "$provider" unused "$timing"
-          done
-      - name: Validate draft fixtures (not runtime admission)
+          if kcode --no-docker spec:check --json > "$RUNNER_TEMP/spec-check.json"; then
+            echo 'The levels are declared. Replace this step with: kcode --no-docker spec:check'
+            exit 1
+          fi
+          jq -e '[.checks[] | select(.status != "passed") | .check]
+            == ["extra.kariricode.arfa.level", "extra.kariricode.asvs.level"]' "$RUNNER_TEMP/spec-check.json"
+      - name: Every suite, with no test skipped
+        run: kcode --no-docker test --fail-on-skipped --fail-on-incomplete
+      - name: Style, static analysis, complexity, suites, mutation and documents
+        run: composer check
+      - name: Advisories, secrets and refusals
+        run: composer security
+      - name: The JSON schemas and the example records, without PHP
         run: |
           python3 -m venv "$RUNNER_TEMP/schema-venv"
           source "$RUNNER_TEMP/schema-venv/bin/activate"
           python -m pip install --disable-pip-version-check --no-deps -r tests/requirements.txt
           python -m pip check
           python tests/validate_schemas.py
-          python tests/research/test-transfer-log.py
-          python tests/research/test-k1-boundaries.py
-      - name: Check staged binary32 transfer (no database)
+      - name: Software bill of materials (CycloneDX 1.5)
+        run: composer sbom
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+  lowest:
+    name: Tests (PHP 8.5, lowest dependencies)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_PASSWORD: owner
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: pdo_pgsql, pgsql
+          tools: composer:2.11.4
+      - name: Resolve the lowest versions that the constraints allow
+        run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
+      - name: Verify and install the admitted DevKit artifact
+        env:
+          DEVKIT_TAG_TOKEN: ${{ github.token }}
+        run: bash tools/ci/install-admitted-devkit.sh
+      - name: Execute the official DevKit development gates
         run: |
-          cd tests/research
-          python3 generate-k1-transfer.py "$RUNNER_TEMP/k1-input"
-          php k1-quantization.php "$GITHUB_WORKSPACE/vendor/autoload.php" < "$RUNNER_TEMP/k1-input" > "$RUNNER_TEMP/k1-output"
-          test "$(wc -l < "$RUNNER_TEMP/k1-output")" -eq 2004
-          echo "8aee5895e1241fdfa763a3b5552307eb280b2f606e23b97909d9b8b272cb1d49  $RUNNER_TEMP/k1-output" | sha256sum -c -
-          cc -std=c11 -Wall -Wextra -Werror k1-transfer.c -o "$RUNNER_TEMP/k1-transfer"
-          "$RUNNER_TEMP/k1-transfer" < "$RUNNER_TEMP/k1-output"
+          kcode --no-docker init
+          kcode --no-docker test --fail-on-skipped --fail-on-incomplete
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
