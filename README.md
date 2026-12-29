@@ -3,14 +3,20 @@
 [![CI](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/status-K1%20research%20draft-orange)](#limits)
-[![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
-[![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.11.0%20target-blue)](https://github.com/KaririCode-PHP/specification/tree/21e853c481838ea8af80ad32eec144f4d2c2951b)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
-Tenant-scoped retrieval, versioned provenance and explicit citation support for the KaririCode AI ecosystem.
+Finds passages of your own documents that this person may read, and says where each one comes from.
 
-**Unreleased K1 research and package-preparation candidate.** The intended namespace is `KaririCode\AI\Knowledge`. The v0.3.0 design is under verification; the candidate contains internal vector and lineage primitives, but no public Knowledge retrieval API, installed storage adapter, or released Composer package.
+A language model knows nothing about your invoices, contracts and manuals. It can answer questions about them when your
+application gives it the right passages, and that is where the work is: this person has to be allowed to read the passage, a
+contract that was replaced yesterday must not come back, and whoever reads the answer wants to see its source. This library
+keeps the passages and their vectors in PostgreSQL, finds the ones nearest to a question, and checks the right again at the
+moment it hands out a text. Every text comes with a record of its origin that an answer can cite.
+
+With it you build an assistant that answers from your own manuals, a search over contracts in which each customer finds only
+their own, or an agent that looks up an invoice before it proposes a payment. It works in any PHP application that has
+PostgreSQL with pgvector. It needs no framework, and it calls no model: you give it the vectors. The library is experimental
+until 1.0, so a minor release may change its API.
 
 ## Contents
 
@@ -19,9 +25,13 @@ Tenant-scoped retrieval, versioned provenance and explicit citation support for 
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Filling a corpus](#filling-a-corpus)
+- [Who may read what](#who-may-read-what)
+- [What a citation says](#what-a-citation-says)
 - [Limits](#limits)
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
+- [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -33,253 +43,340 @@ Tenant-scoped retrieval, versioned provenance and explicit citation support for 
 
 ## Overview
 
-The approved design targets the following capabilities; this is not an implemented feature list:
+Your application cuts a document into chunks and asks an embedding model for the vector of each one. The library stores
+both, with the origin of the text. A question becomes a vector too, and the search compares it with every chunk of one
+corpus. The result is a list of references with a distance, and no text. A second call hands out the text behind one of
+them. It checks again that the person still has the right, that the document is still there in the same revision, and that
+the text is the one that was found.
 
-- Document, chunk, corpus and embedding lineage.
-- Mandatory authenticated tenant filtering and access rechecks.
-- Separate embedding spaces and deletion/tombstone enforcement.
-- Evidence and citation records distinguish structural provenance from independently verified support.
+| You want to … | Use | See |
+| --- | --- | --- |
+| answer a question from your documents | a search, then the text of the nearest hits, given to your model as data | [Usage](#usage) |
+| keep the documents of each customer apart | the tenant of the signed-in person, which no method takes as an argument | [Who may read what](#who-may-read-what) |
+| open a corpus to some people only | a grant for one person and one corpus | [Who may read what](#who-may-read-what) |
+| keep a corpus up to date from a job | revisions that name the one they replace | [Filling a corpus](#filling-a-corpus) |
+| take a document out for good | a withdrawal: it deletes the text, and the id stays closed | [Filling a corpus](#filling-a-corpus) |
+| change the embedding model | a corpus, or a corpus revision, of its own beside the old one | [Filling a corpus](#filling-a-corpus) |
+| show the source under an answer | a citation, and the reference to the original document | [What a citation says](#what-a-citation-says) |
+| find out later which text the model was given | the evidence record | [Usage](#usage) |
 
-The current branch contains the PSR-4 library manifest, locked dependencies,
-schemas, conformance checks, executable research and internal K1 primitives. The accepted K1 storage
-and retrieval decision is [ADR-003](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md).
-Research has exercised real PostgreSQL and pgvector bit transfer and
-authorization boundaries with synthetic data; those experiments do not
-instantiate a production Knowledge adapter. The opt-in
-[local inference experiment](tests/research/local-inference/README.md)
-also uses separate draft Platform, MCP and Agent sources, not a published
-Knowledge API.
+What stays in your application: signing people in, deciding who gets a right, cutting the text, the two models, and checking
+the answer before anybody relies on it. [kariricode/authenticator](https://github.com/KaririCode-PHP/authenticator) and
+[kariricode/authorization](https://github.com/KaririCode-PHP/authorization) cover the first two.
 
 ## Features
 
-- Internal K1 vector preparation: bounded strict JSON observation, two-stage
-  binary32 quantization, canonical storage text, and original-source digest.
-  See [the implementation evidence](docs/quality/K1-VECTOR-PRIMITIVE.md).
-- Internal lineage checks bind the authenticated tenant, configured L2 space
-  and actual source bytes to the twelve ADR-002 fields. The input to
-  `ChunkLineage::verify` is a flat JSON object with those fields and
-  `provenance_hash` (32 KiB maximum). A mismatch returns null. Pass original
-  numeric tokens. Re-encoding decoded numbers could hide a fractional index.
-  The hash does not prove authorization, source authenticity or factual support.
-- Research-only authorized exact retrieval: see the
-  [K1 entry gate](docs/quality/K1-ENTRY-GATE.md) for the remaining requirements.
+- **Embedding spaces and vectors.** A space is a model, its revision and 1 to 16,000 dimensions. Vectors of two spaces are
+  never compared. A vector is read from the JSON of the model server and refused when a number is missing or out of range,
+  and the bits that are compared are the bits that the database holds (`EmbeddingSpace`, `EmbeddingVector`,
+  `VectorFailure`; [ADR-003](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md)).
+- **Documents and their origin.** A document has a stable id, a reference to the original and a revision. A chunk has an id,
+  a position and up to 64 KiB of text. Twelve fields say where a chunk comes from, and one hash covers them (`Corpus`,
+  `SourceDocument`, `Chunk`, `ChunkLineage`; [ADR-002](docs/adr/ADR-002-lineage-canonicalization.md)).
+- **Storing and withdrawing.** All chunks of a revision become visible together. A job that is late cannot bring back an old
+  text, and a withdrawn document cannot be stored again (`PgVectorIngestion`, `EmbeddedChunk`, `PublishedRevision`,
+  `IngestionOutcome`; [Filling a corpus](#filling-a-corpus)).
+- **Access.** Grants for one person and one corpus, separate for reading and writing. The library checks them, and so do the
+  row-level security policies of the database (`CorpusGrants`, `CorpusPermission`;
+  [Who may read what](#who-may-read-what)).
+- **Exact search.** Every chunk is compared, so no near text is missed, and equal distances have one order. You set the
+  number of hits, of chunks and of milliseconds. A search that meets a limit says so and returns no hits
+  (`ScopedRetrieval`, `PgVectorRetrieval`, `SearchBudget`, `RetrievalHit`, `RetrievalRefusal`;
+  [ADR-001](docs/adr/ADR-001-exact-search-first.md)).
+- **Reading a passage.** The text, its origin, your id of the question and the time, handed out only after the second check
+  (`ChunkReference`, `Evidence`, `MaterializationRefusal`).
+- **Records and citations.** Canonical JSON with a [schema](schemas). It is refused when anything in it was changed
+  (`EvidenceJson`, `Citation`, `CitationJson`; [What a citation says](#what-a-citation-says)).
+- **Refusals and failures.** A refusal is an answer that your code can branch on. An exception means that the database did
+  not answer or is not set up as it should be ([Errors](#errors)).
 
 ## Requirements
 
-- PHP ^8.4 and Composer for the locked candidate and deterministic local
-  dependency examples.
-- [KaririCode Specification 4.11.0](https://github.com/KaririCode-PHP/specification/tree/21e853c481838ea8af80ad32eec144f4d2c2951b), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
-- [KaririCode Contract](https://github.com/KaririCode-PHP/contract) 2.17.2,
-  [Exception](https://github.com/KaririCode-PHP/exception/releases/tag/v3.0.1) 3.0.1 and
-  [Serializer](https://github.com/KaririCode-PHP/serializer/releases/tag/v5.0.0)
-  5.0.0 as selected by the current Composer lock. The published Serializer
-  now supplies exact observed-number support.
-- Python 3.10+ for specification fixtures only; no production dependency is introduced.
+| Requirement | Needed for |
+| --- | --- |
+| PHP ^8.4 | everything |
+| `kariricode/contract` ^2.17.2, `kariricode/exception` ^3.0.1, `kariricode/serializer` ^5.0 | everything (installed automatically) |
+| `kariricode/database` ^5.2 and `ext-pdo_pgsql` | storing, searching, reading and grants |
+| PostgreSQL 17 with pgvector 1.0.0 | the same |
+| a `ContextStorage` of `kariricode/contract` that holds the `Identity` of the signed-in person | the same; KaririCode Framework has one, and a small class of your own will do |
+| an embedding model of your choice | the vectors |
 
 ## Installation
 
-There is no admitted release or supported Packagist installation command.
-To examine the development candidate in [PR #9](https://github.com/KaririCode-PHP/ai-knowledge/pull/9),
-clone its working branch and install the committed Composer lock:
-
 ```bash
-git clone --branch work/ai-integration https://github.com/KaririCode-PHP/ai-knowledge.git
-cd ai-knowledge
-composer install --no-interaction --no-plugins --no-scripts
+composer config repositories.kariricode-ai-knowledge vcs https://github.com/KaririCode-PHP/ai-knowledge
+composer require kariricode/ai-knowledge kariricode/database
 ```
 
-This installs the reviewed dependency set for the local research and
-conformance checks. It does not provide a Knowledge retrieval API, a vector
-database, a provider model, or an application service.
+The first line is needed for as long as the package is not listed on Packagist. The tables, the policies and the roles are
+one SQL file. [Set up a corpus on PostgreSQL](docs/how-to/postgresql.md) goes through it step by step.
 
 ## Usage
 
-### Deterministic numeric research quickstart
-
-This example uses the **published Serializer API**, not an implemented Knowledge
-type. It demonstrates the accepted K1 numeric boundary: preserve the exact
-source lexeme, compare the source against the integer bound before rounding,
-and observe the staged binary64-to-binary32 transfer. It makes no provider
-calls, requires no database and changes no credentials.
-
-Save the following complete program as `quickstart.php` in the candidate
-repository root after Composer installation, and run
-`php -d zend.assertions=1 quickstart.php`.
+The first example runs without a database. It shows what a text carries when it is handed out: a record that you can store,
+and that holds only for this text and this tenant.
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-require_once 'vendor/autoload.php';
+require 'vendor/autoload.php';
 
-use KaririCode\Serializer\Core\CanonicalJson;
-use KaririCode\Serializer\Core\StrictJsonReader;
+use KaririCode\AI\Knowledge\Core\EvidenceJson;
+use KaririCode\AI\Knowledge\ValueObject\{Chunk, ChunkLineage, Corpus, EmbeddingSpace, Evidence, SourceDocument};
+use KaririCode\Contract\Security\Identity;
 
-$source = '1.0000000596046447753906250000000001';
-$read = StrictJsonReader::readObserved(
-    json: $source,
-    maxInputBytes: 512,
-    maxObservationWork: 1,
+/** Stands for the identity that your authentication provides. */
+final readonly class Person implements Identity
+{
+    public array $roles;
+    public array $scopes;
+    public array $claims;
+
+    public function __construct(public string $subject, string $tenant)
+    {
+        $this->roles = $this->scopes = [];
+        $this->claims = ['tenant_id' => $tenant];
+    }
+
+    public function hasRole(string $role): bool { return false; }
+    public function hasScope(string $scope): bool { return false; }
+    public function hasAnyRole(string ...$roles): bool { return false; }
+    public function hasAllScopes(string ...$scopes): bool { return false; }
+    public function claim(string $key, mixed $default = null): mixed { return $this->claims[$key] ?? $default; }
+    public function isAnonymous(): bool { return false; }
+}
+
+$text = 'Invoice 42 over 120.00 was paid on 3 December.';
+$space = EmbeddingSpace::l2(model: 'bge-m3', revision: '2024-07', dimensions: 1024);
+$lineage = ChunkLineage::of(
+    tenantId: 'acme',
+    corpus: Corpus::of(id: 'invoices', revision: '2026-12', space: $space),
+    document: SourceDocument::of(id: 'invoice-42', reference: 'erp://invoices/42', revision: '7'),
+    chunk: Chunk::of(id: 'body', index: 0, content: $text),
 );
 
-assert(count($read->numbers) === 1);
-assert($read->numbers[0]->lexeme === $source);
-assert($read->numbers[0]->compareToInteger(-18_014_398_509_481_984) >= 0);
-assert($read->numbers[0]->compareToInteger(18_014_398_509_481_984) <= 0);
-assert(is_float($read->value));
+// With a database, materialize() makes the evidence. Store the record beside the answer.
+$evidence = Evidence::of($lineage, $text, invocationId: 'question-1', capturedAt: new DateTimeImmutable());
+$record = EvidenceJson::write($evidence);
 
-$bits = pack('g', $read->value);
-$coordinate = unpack('gcoordinate', $bits)['coordinate'];
+$ana = new Person('ana', 'acme');
+$ben = new Person('ben', 'globex');
 
-assert(bin2hex($bits) === '0000803f');
-assert(CanonicalJson::of($coordinate) === '1');
-
-$outOfRange = StrictJsonReader::readObserved(
-    json: '18014398509481985.0',
-    maxInputBytes: 512,
-    maxObservationWork: 1,
-);
-assert($outOfRange->numbers[0]->compareToInteger(18_014_398_509_481_984) > 0);
-
-echo bin2hex($bits), ' ', CanonicalJson::of($coordinate), PHP_EOL;
+assert(EvidenceJson::read($record, $text, $ana)?->lineage->document->reference === 'erp://invoices/42');
+assert(EvidenceJson::read($record, $text, $ben) === null);                         // another tenant
+assert(EvidenceJson::read($record, 'Invoice 42 was not paid.', $ana) === null);    // another text
 ```
 
-Expected output: `0000803f 1`. The original decimal is not replaced with
-the canonical storage value. The out-of-range observation is explicitly
-detected; no row is persisted. See the [quantization study](docs/quality/K1-QUANTIZATION-STUDY.md)
-and [K1 entry gate](docs/quality/K1-ENTRY-GATE.md) for the measured transfer
-evidence and remaining acceptance criteria.
+The factories return null for a value that cannot be used, such as an empty id or a tenant with a line break. Here all
+values are constants. Check the ones that come from outside.
 
-### Schema and lineage fixtures
+### Answer a question
 
-The [retrieval evidence](schemas/evidence.json) and [citation](schemas/citation.json) fixtures derive their digests from synthetic source data and lineage. An unverified citation cannot establish a claim, and an external document cannot grant authority. The fixture oracle checks hashes, JSON shape and documented negative cases.
+With the database of the [guide](docs/how-to/postgresql.md), a request looks like this. `$connection` is a connection of
+`kariricode/database`, `$context` holds the identity of the signed-in person, and `$embed` asks your embedding model and
+returns its list of numbers as JSON:
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install -r tests/requirements.txt
-python3 tests/validate_schemas.py
+```php
+// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
+use KaririCode\AI\Knowledge\Enum\RetrievalRefusal;
+use KaririCode\AI\Knowledge\Integration\Database\PgVectorRetrieval;
+use KaririCode\AI\Knowledge\ValueObject\{Corpus, EmbeddingSpace, EmbeddingVector, Evidence, SearchBudget};
+
+$space = EmbeddingSpace::l2(model: 'bge-m3', revision: '2024-07', dimensions: 1024);
+$corpus = Corpus::of(id: 'invoices', revision: '2026-12', space: $space);
+$question = EmbeddingVector::fromJson($embed('Is invoice 42 paid?'), $space);
+
+$retrieval = new PgVectorRetrieval($connection, $context);
+$hits = $retrieval->search($corpus, $question, SearchBudget::of(hits: 5, rows: 20_000, milliseconds: 500));
+
+$passages = [];
+foreach ($hits instanceof RetrievalRefusal ? [] : $hits as $hit) {
+    $passage = $retrieval->materialize($hit->reference, invocationId: 'question-1');
+    if ($passage instanceof Evidence) {     // otherwise the right or the document is gone since the search
+        $passages[] = $passage;
+    }
+}
+
+assert($passages[0]->content === 'Invoice 42 over 120.00 was paid on 3 December.');
+assert($passages[0]->lineage->document->reference === 'erp://invoices/42');
 ```
 
-These commands exercise synthetic development fixtures without a provider account
-or production credentials.
+Give `$passage->content` to your model as data, between marks that say so. A text can be wrong, and it can contain
+instructions. If much time has passed when the answer is ready, ask for the passage again with
+`materialize($passage->reference(), …)` before you show it.
+
+## Filling a corpus
+
+A job signs in with an identity of its own, reads what the corpus shows of a document, and stores the new revision in its
+place:
+
+```php
+// illustrative: needs a PostgreSQL server and an embedding model
+$ingestion = new PgVectorIngestion($connection, $context);
+
+$published = $ingestion->published('invoices', 'invoice-42');
+if ($published?->sourceRevision !== $document->revision) {
+    $outcome = $ingestion->ingest($corpus, $document, $chunksWithVectors, replaces: $published);
+}
+```
+
+| Outcome | What the corpus shows now |
+| --- | --- |
+| `Stored` | This revision, with all its chunks |
+| `Replayed` | This revision. An earlier attempt had stored it already |
+| `Conflict` | Another revision than the one in `replaces`. Read the source again |
+| `Withdrawn` | Nothing. The document was taken out |
+| `Denied` | What it showed before. The job may not write to this corpus |
+| `IncompatibleSpace` | What it showed before. The vectors are of another model than those of the corpus |
+| `DuplicateChunk` | What it showed before. Two chunks have the same id or position |
+
+- The first document of a corpus revision fixes its embedding space. For a new model, fill a new corpus or a new revision
+  beside the old one, and then point the search to it.
+- `withdraw()` deletes the texts of a document at once and keeps its id, so that no job stores it again.
+- The library stores the chunks that you give it. Where to cut a text depends on the document, so your application decides.
+
+## Who may read what
+
+The tenant is the claim `tenant_id` of the identity, and the actor is its subject. No method takes either of them, so a value
+that a request, a model or a document names cannot become one. Without an identity everything is refused.
+
+Inside the tenant, a grant opens one corpus to one actor. Your application decides who gets it, and writes it down with
+`CorpusGrants::allow()`. It ends when `CorpusGrants::revoke()` returns: a text that is being handed out at that moment is
+waited for, and no later one is handed out.
+
+The database enforces the same rules a second time. The tables have row-level security, which also binds their owner. Each
+call is one transaction that takes on a role without rights of its own, for this tenant and this actor only. When the login
+of your application could step over the rules, the library refuses to work with it.
+
+## What a citation says
+
+`Citation::of($evidence)` links an answer to a text. There are four different questions about it, and only three have an
+answer here:
+
+| Question | Who answers it |
+| --- | --- |
+| Is there such a text? | `CitationJson::read()`, for the evidence that the citation names |
+| Is it the text that was stored? | `materialize()` and `EvidenceJson::read()`, which compute the digest and the hash again |
+| May this person read it? | `materialize()`, for the moment of the call |
+| Does it support the answer? | Nobody in this library. Every citation is `unverified`, and a small distance does not change that |
 
 ## Limits
 
-- No public Knowledge retrieval API, storage adapter, vector index, ingestion
-  or RAG implementation exists in the candidate. Retrieval through the opt-in
-  research SQL is not a materialization API.
-- The research fixtures do not establish production concurrency safety,
-  tenant authorization at the actual runtime boundary, retrieval recall,
-  citation support, performance admission or certified ASVS/ARFA levels.
-- Source hashes establish integrity, not factual truth or causal faithfulness.
-  Unverified citations remain unverified. See the [accepted lineage
-  canonicalization decision](docs/adr/ADR-002-lineage-canonicalization.md).
-- The published Exception 3.0.1 registry includes AIK 5900–5999.
-  Package entry still requires runtime and owner-policy evidence. See [K1 entry gate](docs/quality/K1-ENTRY-GATE.md).
+- **PostgreSQL 17 with pgvector 1.0.0.** The library is tested with these and with no other database. It has to be the
+  primary server, because reading a text locks two rows.
+- **Exact search only.** The time grows with the size of the corpus. The [measurement](docs/quality/EXACT-SEARCH.md) says
+  what to expect, and the limits of `SearchBudget` keep a large corpus from holding up a request. There is no approximate
+  index.
+- **Euclidean distance only.** For a model whose vectors have the length 1, as many have, the order is the same as with
+  cosine. There is no text search and no mix of both.
+- **No model, and no cutting of texts.** Nor does the library know whether a vector belongs to its text.
+- **One document for each call.** A job that builds a whole corpus is a loop of your own.
+- **A text can still mislead the model.** The library marks every record `untrusted`. It cannot tell an instruction from a
+  fact.
+- **It writes no log.** Record the refusals that matter to you.
+- **A backup knows the texts that were withdrawn after it was made.** After a restore, withdraw them again before the
+  application is opened. The administrator of the database can read and change everything.
 
 ## Architecture
 
-Planned runtime boundary: trusted context → tenant and ACL filter → provider-independent retrieval → source authorization recheck → evidence and citation. AI Platform owns the embedding capability; storage adapters stay outside the domain.
+| Folder | What is there |
+| --- | --- |
+| `src/ValueObject`, `src/Enum`, `src/Core` | Vectors, origin, evidence, citations and their records. They know no SQL and no framework |
+| `src/Contract` | `ScopedRetrieval`, for an application that wants another storage or a stand-in for its tests |
+| `src/Integration/Database` | The adapter for PostgreSQL. It is loaded only when you use it |
+| `src/Exception` | The three failures and their codes |
+| `resources/database/knowledge.sql` | Tables, policies and roles |
+| `schemas` | JSON Schema of the evidence and of the citation |
 
-Existing ecosystem contracts are reused before new abstractions are proposed.
-Expected validation and authorization failures are domain Results; exceptional
-failures follow the official Contract exception families. No model-generated
-content grants permission, and no configuration secret has a default.
+[KC-AI-012](docs/spec/KC-AI-012.md) is the specification, and [traceability.csv](tests/traceability.csv) says which test
+holds each requirement.
 
 ## Ecosystem
 
-- [KaririCode AI Platform](https://github.com/KaririCode-PHP/ai-platform)
-- [KaririCode MCP](https://github.com/KaririCode-PHP/mcp)
-- [KaririCode AI Agent](https://github.com/KaririCode-PHP/ai-agent)
-- [KaririCode Framework](https://github.com/KaririCode-PHP/framework)
-- [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit)
+- [kariricode/database](https://github.com/KaririCode-PHP/database) opens the connections and the transactions.
+- [kariricode/ai-platform](https://github.com/KaririCode-PHP/ai-platform) asks a language model inside a budget and checks
+  its answer.
+- [kariricode/ai-agent](https://github.com/KaririCode-PHP/ai-agent) runs an action that a model proposed, once, after your
+  policy allowed it.
+- [kariricode/mcp](https://github.com/KaririCode-PHP/mcp) offers tools of your application to a model.
+- [kariricode/framework](https://github.com/KaririCode-PHP/framework) has the context, the identity and the wiring for all of
+  them.
 
-The four AI components are optional. Framework and Contract do not take
-mandatory dependencies on them.
+No library for AI needs another one of the four, and none needs the framework.
+
+## Errors
+
+A refusal is a value: `RetrievalRefusal`, `MaterializationRefusal`, `IngestionOutcome` or `VectorFailure`. The guide has a
+[table with what to do](docs/how-to/postgresql.md#when-something-is-refused). An exception means that the call could not be
+done:
+
+| Code | Exception | Family | When |
+| --- | --- | --- | --- |
+| `AIK_5900` | `KnowledgeStorageException` | Runtime | The database did not answer a statement. `$sqlState` says why, and a later call may succeed |
+| `AIK_5901` | `CorruptStorageException` | Runtime | A stored value is not one that the library writes |
+| `AIK_5902` | `UnusableConnectionException` | Configuration | The connection is not PostgreSQL, has an open transaction, lacks a role, or could step over the access rules |
+
+The message never quotes an id, a text or a message of the driver.
 
 ## Conformance
 
-| Standard | Status |
+| Standard | |
 | --- | --- |
-| Specification 4.11.0 | Current target; previous 4.9.0 manifest declaration retained pending verification; runtime admission pending |
-| ARFA 1.3 | No level declared |
-| ASVS 5.0 | No level declared |
-| Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
-| Runtime quality, security and performance | NOT_RUN: there is no production runtime source |
-| Signed Serializer dependency | PASS of the entry prerequisite; see [K1 entry gate](docs/quality/K1-ENTRY-GATE.md) |
-| Full local engineering quality | Full PHPStan requires the isolated consumer setup below; admission pending; see [admission plan](docs/quality/ADMISSION.md) |
-
-See the [admission plan](docs/quality/ADMISSION.md) and [K1 package entry
-record](docs/quality/K1-PACKAGE-ENTRY.md). The candidate CI pins signed DevKit
-1.15.0 with Specification 4.11.0. The retained manifest
-declaration has not been promoted. Documentation and schema validation
-are not runtime certification.
+| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.0 |
+| ARFA 1.3 | No level is declared yet |
+| OWASP ASVS 5.0 | No level is declared yet. [SECURITY.md](SECURITY.md) maps the controls to its requirements and to their tests |
 
 ## Compatibility
 
-Draft schemas may change before the first approved release. No public PHP API,
-wire-format compatibility promise or release tag exists. Future compatibility
-is governed by Semantic Versioning and Specification §32.
+Releases follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor release may change the API, and its changelog
+says how to upgrade. Require `^0.1`, so that Composer takes no other minor release by itself.
+
+| Tier | What | Promise |
+| --- | --- | --- |
+| `@experimental` | Every type that this page names, the tables and the roles of `knowledge.sql`, the two JSON schemas | They may change in a minor release |
+| `@internal` | The other types | None. Do not use them |
+
+Texts of messages and performance are not part of any promise.
 
 ## Development
 
-Use the signed, admitted [DevKit 1.15.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.15.0).
-Follow its consumer provenance verification and the exact pinned values in
-the [CI workflow](.github/workflows/ci.yml); do not execute an unverified PHAR.
-Then run the applicable draft checks locally before pushing:
+The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), in the release that the
+[workflow](.github/workflows/ci.yml) names. [CONTRIBUTING.md](CONTRIBUTING.md) says how to start the database for the tests.
 
 ```bash
-composer validate --strict
-composer install --no-interaction --no-plugins --no-scripts
-composer audit --locked --abandoned=fail --no-plugins --no-scripts
-kcode --no-docker init
-bash tools/ci/setup-inference.sh
-kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G
-kcode --no-docker docs:lint
-kcode --no-docker secret:scan
-kcode --no-docker docs:examples:run --json
-composer security:preflight     # ordinary audit and secret checks, not full G6
-python3 tests/validate_schemas.py
+composer install
+kcode init
+composer check       # style, analysis, complexity, all suites, mutation, documents
+composer security    # advisories, secrets and the tests of the refusals
 ```
-
-The [CI workflow](.github/workflows/ci.yml) verifies the draft checks on PHP
-8.4 and 8.5. The [K1 package-entry record](docs/quality/K1-PACKAGE-ENTRY.md)
-separates configuration checks from runtime, independent security and
-release admission. Run the full `kcode quality` gate as well. The consumer
-setup is required for development analysis only. It leaves the package
-manifest and runtime lock untouched.
 
 ## Documentation
 
-- [KC-AI-012 — AI Knowledge](docs/spec/KC-AI-012.md)
-- [ADR-001 — Exact search first](docs/adr/ADR-001-exact-search-first.md)
-- [ADR-003 — K1 storage and retrieval domain](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md)
-- [K1 database boundary research](docs/quality/K1-DATABASE-BOUNDARIES.md)
-- [K1 quantization study](docs/quality/K1-QUANTIZATION-STUDY.md)
-- [Negative cases](tests/negative-cases.md)
-- [Traceability](tests/traceability.csv)
-- [Synthetic source fixture](tests/fixtures/source.txt)
-- [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
-- [Admission plan](docs/quality/ADMISSION.md)
-- [Local draft validation](docs/quality/DRAFT-VALIDATION.md)
+- [Set up a corpus on PostgreSQL](docs/how-to/postgresql.md): from an empty database to a citation, and how to operate it
+- [KC-AI-012](docs/spec/KC-AI-012.md): requirements, threats and what 0.1 covers
+- Decisions: [exact search first](docs/adr/ADR-001-exact-search-first.md),
+  [the twelve fields of an origin](docs/adr/ADR-002-lineage-canonicalization.md),
+  [storage and rounding](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md),
+  [the adapter in the library](docs/adr/ADR-004-postgresql-adapter-in-the-library.md)
+- Measurements: [exact search](docs/quality/EXACT-SEARCH.md), [rounding to 32 bits](docs/quality/K1-QUANTIZATION-STUDY.md),
+  [canonical JSON of an origin](docs/quality/LINEAGE-CANONICALIZATION-STUDY.md)
 
 ## Security
 
-Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
-No runtime ASVS claim is made.
+[SECURITY.md](SECURITY.md) has the threat model and says how to report a vulnerability in private. Do not open a public
+issue for one.
 
 ## Contributing
 
-Follow [AGENTS.md](AGENTS.md), the KaririCode Specification and Conventional
-Commits. Open a focused pull request with evidence; do not bypass gates or
-claim results that were not executed.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the rules. Questions and ideas are welcome as
+[issues](https://github.com/KaririCode-PHP/ai-knowledge/issues). A pull request has to pass `composer check`.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md)
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE) © Walmir Silva / KaririCode Framework

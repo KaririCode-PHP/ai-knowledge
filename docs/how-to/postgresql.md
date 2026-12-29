@@ -101,7 +101,7 @@ or of the job.
 Login: `app_admin`. Your application decides who gets a right. Check that first, then write the result down:
 
 ```php
-// illustrative: needs the PostgreSQL server of this guide
+// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
 use KaririCode\AI\Knowledge\Enum\CorpusPermission;
 use KaririCode\AI\Knowledge\Integration\Database\CorpusGrants;
 
@@ -133,7 +133,7 @@ $embed = static function (string $text) use ($post): string {
 Then describe where the text comes from, and store it:
 
 ```php
-// illustrative: needs the PostgreSQL server of this guide
+// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
 use KaririCode\AI\Knowledge\Enum\IngestionOutcome;
 use KaririCode\AI\Knowledge\Integration\Database\PgVectorIngestion;
 use KaririCode\AI\Knowledge\ValueObject\Chunk;
@@ -171,7 +171,7 @@ assert($outcome === IngestionOutcome::Stored);
 Login: `app_web`, in a request of the person `ana`.
 
 ```php
-// illustrative: needs the PostgreSQL server of this guide
+// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
 use KaririCode\AI\Knowledge\Core\CitationJson;
 use KaririCode\AI\Knowledge\Core\EvidenceJson;
 use KaririCode\AI\Knowledge\Enum\RetrievalRefusal;
@@ -217,7 +217,7 @@ $citation = CitationJson::write(Citation::of($passages[0]));  // send it with th
 Login: `app_index`. A new revision names the one that it replaces, so a slow job cannot bring back an old text:
 
 ```php
-// illustrative: needs the PostgreSQL server of this guide
+// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
 use KaririCode\AI\Knowledge\Enum\IngestionOutcome;
 use KaririCode\AI\Knowledge\ValueObject\Chunk;
 use KaririCode\AI\Knowledge\ValueObject\EmbeddedChunk;
@@ -249,7 +249,7 @@ An attempt that is repeated after a lost answer gives `Replayed` when the first 
 - **Let nothing wait for long.** A call waits at most five seconds for a row that another transaction holds. Then it fails with the
   SQLSTATE `55P03`.
 - **Watch the time of a search.** It compares the question with every chunk of the corpus revision. The
-  [measurements](../adr/ADR-001-exact-search-first.md#measured) say what that costs.
+  [measurement](../quality/EXACT-SEARCH.md) says what that costs.
 - **Back up as a superuser or with `BYPASSRLS`.** For any other role the rules hide rows, and `pg_dump` stops instead of leaving them out.
 - **After a restore, withdraw again what was withdrawn since the backup**, and revoke again what was revoked, before the application is
   opened. A backup knows neither. Keep a list of both outside this database.

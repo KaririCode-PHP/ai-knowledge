@@ -16,7 +16,7 @@ final class GuideTest extends TestCase
     private const string GUIDE = 'docs/how-to/postgresql.md';
 
     /** The first line of a block that needs the server. The other ones need a model or a password. */
-    private const string MARK = "// illustrative: needs the PostgreSQL server of this guide\n";
+    private const string MARK = "// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md\n";
 
     /** Who works in a block, by the class that it creates: the login role, its password, and the subject of the identity. */
     private const array ACTORS = [

@@ -37,8 +37,8 @@ canonicalizability are separate obligations.
 
 The 13 comparisons ran to completion with exit 0; the assertions require the
 named controls and actual differences. Existing fixture tests are unchanged.
-The [diagnostic](../../tests/research/compare_lineage_canonicalization.py) and
-[PHP driver](../../tests/research/canonical-serializer.php) remain an optional
+The [diagnostic](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/tests/research/compare_lineage_canonicalization.py) and
+[PHP driver](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/tests/research/canonical-serializer.php) remain an optional
 research proof, not an independent conformance gate. Run the script with
 four positional arguments: the absolute Knowledge checkout, PHP executable,
 driver path and Composer autoloader path of a separately verified Serializer

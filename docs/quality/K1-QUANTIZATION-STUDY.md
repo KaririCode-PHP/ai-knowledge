@@ -53,7 +53,8 @@ database, never a production database. Python is used only to generate exact
 decimal midpoint fixtures and check PostgreSQL's single-user diagnostic
 output independently of PHP.
 
-From this repository:
+The scripts left the repository after
+[this commit](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/tests/research). From a checkout of it:
 
 ```bash
 python3 tests/research/generate-k1-transfer.py /tmp/k1-transfer-input.txt
