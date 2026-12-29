@@ -8,8 +8,10 @@ use KaririCode\AI\Knowledge\Enum\CorpusPermission;
 use KaririCode\AI\Knowledge\Enum\IngestionOutcome;
 use KaririCode\AI\Knowledge\Enum\MaterializationRefusal;
 use KaririCode\AI\Knowledge\Exception\KnowledgeStorageException;
+use KaririCode\AI\Knowledge\Integration\Database\CorpusGrants;
 use KaririCode\AI\Knowledge\Tests\Support\DatabaseTestCase;
 use KaririCode\AI\Knowledge\Tests\Support\OtherSession;
+use KaririCode\AI\Knowledge\Tests\Support\RequestContext;
 use KaririCode\AI\Knowledge\Tests\Support\Samples;
 use KaririCode\AI\Knowledge\ValueObject\Evidence;
 use KaririCode\AI\Knowledge\ValueObject\PublishedRevision;
@@ -40,7 +42,9 @@ final class ConcurrencyTest extends DatabaseTestCase
     private const string NEW_WITHDRAWN = "INSERT INTO kc_ai_document (tenant_id, corpus_id, document_id, withdrawn_at) VALUES ('acme', 'invoices', 'invoice-42', now())";
 
     /** The place of a grant and of a document in the queue in front of the row locks. */
-    private const string GRANT_QUEUE = "hashtextextended(concat_ws(chr(31), 'grant', 'acme', 'invoices', 'ana'), 5900)";
+    private const string GRANT_QUEUE = "hashtextextended(concat_ws(chr(31), 'grant', 'acme', 'invoices', 'ana', 'read'), 5900)";
+
+    private const string WRITER_QUEUE = "hashtextextended(concat_ws(chr(31), 'grant', 'acme', 'invoices', 'ivo', 'write'), 5900)";
 
     private const string DOCUMENT_QUEUE = "hashtextextended(concat_ws(chr(31), 'document', 'acme', 'invoices', 'invoice-42'), 5900)";
 
@@ -173,6 +177,69 @@ final class ConcurrencyTest extends DatabaseTestCase
             self::assertTrue($change());
             $reading->finish();
         }
+    }
+
+    /** The time would tell a stranger that the document is there. */
+    #[Test]
+    public function aStrangerDoesNotWaitForADocument(): void
+    {
+        $this->store();
+        $hit = $this->hits()[0];
+        $other = self::$database->anotherSession();
+        $other->begin('SELECT pg_advisory_xact_lock(' . self::DOCUMENT_QUEUE . ')');
+
+        self::assertSame('Unavailable', $this->read($hit, RequestContext::of('eva', 'acme')));
+        $other->start('ROLLBACK');
+        $other->finish();
+    }
+
+    /** @return iterable<string, array{\Closure(CorpusGrants): bool}> */
+    public static function changesOfOtherRights(): iterable
+    {
+        yield 'another right of the same actor ends' => [static fn(CorpusGrants $grants): bool => $grants->revoke('invoices', 'ana', CorpusPermission::Write)];
+        yield 'the same right is given again' => [static fn(CorpusGrants $grants): bool => $grants->allow('invoices', 'ana', CorpusPermission::Read)];
+        yield 'another actor loses the right' => [static fn(CorpusGrants $grants): bool => $grants->revoke('invoices', 'eva', CorpusPermission::Read)];
+    }
+
+    /**
+     * Otherwise an account that reads and writes would keep one right for as long as it uses the other.
+     *
+     * @param \Closure(CorpusGrants): bool $change
+     */
+    #[Test]
+    #[DataProvider('changesOfOtherRights')]
+    public function aReadingHoldsBackNothingButTheEndOfItsRight(\Closure $change): void
+    {
+        $this->store();
+        $hit = $this->hits()[0];
+        $grants = new CorpusGrants(self::$database->connect(), RequestContext::of('root', 'acme'));
+        $done = false;
+        // The clock is read when the text was read and before the locks are given back.
+        $clock = static function () use ($grants, $change, &$done): \DateTimeImmutable {
+            $done = $change($grants);
+
+            return new \DateTimeImmutable();
+        };
+
+        self::assertInstanceOf(Evidence::class, $this->retrieval(clock: $clock)->materialize($hit->reference, 'question-1'));
+        self::assertTrue($done);
+    }
+
+    /** Jobs that follow one another do not keep a revocation of the right to write waiting. */
+    #[Test]
+    public function aJobThatComesLaterWaitsBehindARevocation(): void
+    {
+        $this->store();
+        $job = self::$database->anotherSession();
+        $job->begin('SELECT pg_advisory_xact_lock_shared(' . self::WRITER_QUEUE . ')');
+        $other = self::$database->anotherSession();
+        $other->start('BEGIN; SELECT pg_advisory_xact_lock(' . self::WRITER_QUEUE . "); DELETE FROM kc_ai_corpus_grant WHERE actor_id = 'ivo'; COMMIT");
+        $other->mustWait();
+        $job->commitWhenTwoWaitInLine();
+
+        self::assertSame(IngestionOutcome::Denied, $this->ingestion()->withdraw('invoices', 'invoice-42'));
+        $job->finish();
+        $other->finish();
     }
 
     #[Test]

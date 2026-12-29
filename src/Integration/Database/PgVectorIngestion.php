@@ -7,6 +7,7 @@ namespace KaririCode\AI\Knowledge\Integration\Database;
 use KaririCode\AI\Knowledge\Core\Caller;
 use KaririCode\AI\Knowledge\Core\Name;
 use KaririCode\AI\Knowledge\Enum\AccessObstacle;
+use KaririCode\AI\Knowledge\Enum\CorpusPermission;
 use KaririCode\AI\Knowledge\Enum\KnowledgeOperation;
 use KaririCode\AI\Knowledge\Enum\IngestionOutcome;
 use KaririCode\AI\Knowledge\Exception\CorruptStorageException;
@@ -245,7 +246,7 @@ final readonly class PgVectorIngestion
 
     private function mayWrite(Caller $caller, string $corpusId): bool
     {
-        $this->transaction->queueReader(['grant', $caller->tenantId, $corpusId, $caller->actorId]);
+        $this->transaction->queueReader(['grant', $caller->tenantId, $corpusId, $caller->actorId, CorpusPermission::Write->value]);
 
         return null !== $this->one(self::LOCK_GRANT, [$caller->tenantId, $corpusId, $caller->actorId]);
     }

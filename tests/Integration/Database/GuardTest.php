@@ -188,7 +188,9 @@ final class GuardTest extends DatabaseTestCase
         self::$database->owner->exec("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'kc_ai_test_app' AND datname = current_database()");
 
         foreach ($this->calls($this->connection) as $call) {
-            self::assertInstanceOf(KnowledgeStorageException::class, $this->failure($call));
+            $failure = $this->failure($call);
+            self::assertInstanceOf(KnowledgeStorageException::class, $failure);
+            self::assertNull($failure->sqlState);
         }
     }
 

@@ -49,6 +49,13 @@ abstract class DatabaseTestCase extends TestCase
         }
     }
 
+    /** A test that failed keeps its other session, and the locks of that session would let the next ones fail too. */
+    #[\Override]
+    protected function tearDown(): void
+    {
+        self::$database->owner->exec('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()');
+    }
+
     protected function grants(string $tenantId = 'acme'): CorpusGrants
     {
         return new CorpusGrants($this->connection, RequestContext::of('root', $tenantId));

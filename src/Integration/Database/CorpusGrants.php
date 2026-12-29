@@ -109,8 +109,14 @@ final readonly class CorpusGrants
                 default => $this->transaction->run(
                     role: KnowledgeRole::Grantor,
                     caller: $caller,
-                    work: function () use ($statement, $caller, $grant): true {
-                        $this->transaction->queueChange(['grant', $caller->tenantId, $grant[0], $grant[1]]);
+                    work: function () use ($statement, $operation, $caller, $grant): true {
+                        $place = ['grant', $caller->tenantId, ...$grant];
+                        if (KnowledgeOperation::Revoke === $operation) {
+                            $this->transaction->queueChange($place);
+                        } else {
+                            // Whoever uses the right already is not in the way of giving it again.
+                            $this->transaction->queueReader($place);
+                        }
                         $this->connection->executeStatement($statement, [$caller->tenantId, ...$grant]);
 
                         return true;

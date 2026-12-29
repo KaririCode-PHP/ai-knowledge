@@ -8,6 +8,7 @@ use KaririCode\AI\Knowledge\Contract\ScopedRetrieval;
 use KaririCode\AI\Knowledge\Core\Caller;
 use KaririCode\AI\Knowledge\Core\Name;
 use KaririCode\AI\Knowledge\Enum\AccessObstacle;
+use KaririCode\AI\Knowledge\Enum\CorpusPermission;
 use KaririCode\AI\Knowledge\Enum\KnowledgeOperation;
 use KaririCode\AI\Knowledge\Enum\MaterializationRefusal;
 use KaririCode\AI\Knowledge\Enum\RetrievalRefusal;
@@ -39,7 +40,8 @@ use KaririCode\Database\Contract\Connection;
  * Thread-safety: holds no state of a request. Share it like its connection, and give it a context that belongs to the
  * request.
  *
- * Side effects: one short transaction for each call, and shared row locks during `materialize()`.
+ * Side effects: one short transaction for each call. `materialize()` holds two shared advisory locks and two shared row locks
+ * until its transaction ends.
  *
  * Example:
  *
@@ -253,7 +255,11 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
     /** The grant and the document are locked first. Nothing that a later statement reads can change after that. */
     private function read(Caller $caller, ChunkReference $reference, string $invocationId): Evidence|MaterializationRefusal|AccessObstacle
     {
-        $this->transaction->queueReader(['grant', $caller->tenantId, $reference->corpusId, $caller->actorId]);
+        $this->transaction->queueReader(['grant', $caller->tenantId, $reference->corpusId, $caller->actorId, CorpusPermission::Read->value]);
+        if (null === $this->one(self::ACCESS, [$reference->corpusRevision, $caller->tenantId, $reference->corpusId, $caller->actorId])) {
+            // Nobody waits for a document without the right to read it: the time would tell that it is there.
+            return AccessObstacle::NotPermitted;
+        }
         $this->transaction->queueReader(['document', $caller->tenantId, $reference->corpusId, $reference->documentId]);
         $source = $this->one(self::LOCK, [
             $caller->tenantId, $reference->corpusId, $caller->actorId, $reference->documentId, $reference->corpusRevision,
@@ -263,7 +269,7 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
             $reference->corpusRevision, $source->text('source_revision'),
         ]);
         if (null === $source || null === $text) {
-            return $this->whatIsMissing($caller, $reference);
+            return AccessObstacle::NotThere;
         }
 
         $lineage = self::lineage(caller: $caller, reference: $reference, source: $source, text: $text);
@@ -276,14 +282,6 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
 
         return Evidence::of(lineage: $lineage, content: $text->text('content'), invocationId: $invocationId, capturedAt: ($this->clock)())
             ?? MaterializationRefusal::IntegrityMismatch;
-    }
-
-    /** Only the listener learns the difference. */
-    private function whatIsMissing(Caller $caller, ChunkReference $reference): AccessObstacle
-    {
-        return null === $this->one(self::ACCESS, [$reference->corpusRevision, $caller->tenantId, $reference->corpusId, $caller->actorId])
-            ? AccessObstacle::NotPermitted
-            : AccessObstacle::NotThere;
     }
 
     /** The lineage of the stored values, computed again; null when one of them is not a value that could be stored. */
