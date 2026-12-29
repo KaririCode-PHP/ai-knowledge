@@ -148,6 +148,22 @@ final class GuardTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function aQuestionThatTheDatabaseChangesFindsNothing(): void
+    {
+        self::$database->owner->exec(<<<'SQL'
+            ALTER FUNCTION vector_send(vector) RENAME TO vector_send_of_pgvector;
+            CREATE FUNCTION vector_send(vector) RETURNS bytea LANGUAGE sql AS 'SELECT vector_send_of_pgvector(''[1,0,0]'')';
+            SQL);
+        try {
+            $failure = $this->failure(fn() => $this->hitsOfAnEmptyCorpus());
+        } finally {
+            self::$database->owner->exec('DROP FUNCTION vector_send(vector); ALTER FUNCTION vector_send_of_pgvector(vector) RENAME TO vector_send');
+        }
+
+        self::assertEquals(CorruptStorageException::changedVector(), $failure);
+    }
+
+    #[Test]
     public function aFailureOfTheDatabaseSaysItsCodeAndNothingElse(): void
     {
         self::$database->owner->exec("ALTER TABLE kc_ai_chunk ADD CONSTRAINT no_secrets CHECK (content !~ 'secret')");

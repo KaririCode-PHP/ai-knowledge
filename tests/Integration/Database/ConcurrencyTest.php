@@ -61,6 +61,22 @@ final class ConcurrencyTest extends DatabaseTestCase
         $other->finish();
     }
 
+    /** In a stricter level, PostgreSQL ends the reading transaction with an error instead. */
+    #[Test]
+    #[DataProvider('changes')]
+    public function aChangeIsARefusalAlsoWhereTheServerHasAStricterIsolationLevel(string $change): void
+    {
+        $this->store();
+        $hit = $this->hits()[0];
+        $this->connection->executeStatement("SET default_transaction_isolation = 'serializable'");
+        $other = self::$database->anotherSession();
+        $other->begin($change);
+        $other->commitWhenSomebodyWaits();
+
+        self::assertSame('Unavailable', $this->read($hit));
+        $other->finish();
+    }
+
     #[Test]
     #[DataProvider('changes')]
     public function aChangeThatWasGivenUpIsNot(string $change): void
@@ -194,6 +210,25 @@ final class ConcurrencyTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function aNewRevisionOfADocumentDoesNotFixASecondSpaceEither(): void
+    {
+        $this->store();
+        $other = self::$database->anotherSession();
+        $other->begin("INSERT INTO kc_ai_corpus VALUES ('acme', 'invoices', '2', 'synthetic', '1', 3)");
+        $other->commitWhenSomebodyWaits();
+        $space = Samples::space(revision: '2');
+
+        self::assertSame(IngestionOutcome::IncompatibleSpace, $this->ingestion()->ingest(
+            corpus: Samples::corpus(revision: '2', space: $space),
+            document: Samples::document(revision: 'r2'),
+            chunks: Samples::text(vector: Samples::vector([0, 0, 0], $space)),
+            replaces: new PublishedRevision('1', 'r1'),
+        ));
+        $other->finish();
+        self::assertSame('Invoice 42 is paid.', $this->read($this->hits()[0]));
+    }
+
+    #[Test]
     public function aWithdrawalWinsAgainstAJobThatStoresTheDocumentAtTheSameTime(): void
     {
         $other = self::$database->anotherSession();
@@ -215,6 +250,8 @@ final class ConcurrencyTest extends DatabaseTestCase
         $other->finish();
         self::assertSame([], $this->found());
         self::assertSame(0, self::$database->value('SELECT count(*) FROM kc_ai_chunk'));
+        self::assertNull($this->ingestion()->published('invoices', 'invoice-42'));
+        self::assertSame(IngestionOutcome::Withdrawn, $this->ingestion()->ingest(Samples::corpus(), Samples::document(), Samples::text()));
     }
 
     #[Test]

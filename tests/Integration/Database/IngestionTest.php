@@ -283,6 +283,8 @@ final class IngestionTest extends DatabaseTestCase
         // The vector is not in the space of the corpus as it is described, and then not in that of the corpus as it is stored.
         self::assertSame(IngestionOutcome::IncompatibleSpace, $this->ingestion()->ingest(Samples::corpus(), $next, $chunks));
         self::assertSame(IngestionOutcome::IncompatibleSpace, $this->ingestion()->ingest(Samples::corpus(space: $other), $next, $chunks));
+        // The space is the reason also where the document is there already: to read its revision again would not help.
+        self::assertSame(IngestionOutcome::IncompatibleSpace, $this->ingestion()->ingest(Samples::corpus(space: $other), Samples::document(), $chunks));
 
         self::assertSame(['invoice-42/body'], $this->found());
     }
