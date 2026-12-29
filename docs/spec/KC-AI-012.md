@@ -100,3 +100,15 @@ every test named there exists.
 | KC-AI-012-T03 | Another model, revision or dimension is refused before a distance is computed; the stored bits are the ones that were computed; the ranking equals an independent computation; equal distances have one order |
 | KC-AI-012-T04 | A withdrawn or replaced text is neither found nor handed out, in both orders of two sessions; a late write is refused; a stopped or limited search says so and returns no hits |
 | KC-AI-012-T05 | A citation resolves to the evidence it names; a changed field, a claimed verification and a citation of other evidence are refused |
+
+## ARFA 1.3
+
+This is what the library does for each principle at level 1. The level itself is declared in `composer.json`, when the maintainer decides it.
+
+| Principle | Where it is |
+| --- | --- |
+| P1, immutable state | Every value, answer and event is `final readonly`. A change of a corpus is one transaction in the database |
+| P2, a pipeline that runs in one request | A search passes the grant, the row policies and the scan within its budget, in this order. A text passes the grant, the locks and the digests again before it is handed out |
+| P3, rules that follow the numbers | Not here; level 1 only recommends it. The application sets the budget of each search, and the event of a call tells it how long the search took |
+| P4, independence of protocols | `ScopedRetrieval` is an interface, and the values know no database. SQL is only in `src/Integration` |
+| P5, observability of each request | `KnowledgeCallFinished` after each call: who asked, how it ended, how long it took, and the invocation that leads to the trace of the application. Each failure has a code |
