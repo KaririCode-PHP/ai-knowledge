@@ -21,6 +21,7 @@ final class ApiSurfaceTest extends TestCase
         'Core\Name',
         'Integration\Database\IncomingRevision',
         'Integration\Database\KnowledgeRole',
+        'Integration\Database\Observer',
         'Integration\Database\Row',
         'Integration\Database\ScopedTransaction',
         'Integration\Database\StoredVector',

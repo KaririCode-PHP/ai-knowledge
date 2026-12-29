@@ -6,6 +6,8 @@ namespace KaririCode\AI\Knowledge\Integration\Database;
 
 use KaririCode\AI\Knowledge\Core\Caller;
 use KaririCode\AI\Knowledge\Core\Name;
+use KaririCode\AI\Knowledge\Enum\AccessObstacle;
+use KaririCode\AI\Knowledge\Enum\KnowledgeOperation;
 use KaririCode\AI\Knowledge\Enum\IngestionOutcome;
 use KaririCode\AI\Knowledge\Exception\CorruptStorageException;
 use KaririCode\AI\Knowledge\Exception\KnowledgeStorageException;
@@ -16,7 +18,6 @@ use KaririCode\AI\Knowledge\ValueObject\EmbeddingSpace;
 use KaririCode\AI\Knowledge\ValueObject\PublishedRevision;
 use KaririCode\AI\Knowledge\ValueObject\SourceDocument;
 use KaririCode\Contract\Context\ContextStorage;
-use KaririCode\Contract\Security\Identity;
 use KaririCode\Database\Contract\Connection;
 
 /**
@@ -42,6 +43,7 @@ use KaririCode\Database\Contract\Connection;
  * // illustrative: needs PostgreSQL with pgvector and knowledge.sql
  * $ingestion = new PgVectorIngestion($connection, $context);
  * $published = $ingestion->published('invoices', 'invoice-42');
+ * $document = $readSource('invoice-42');   // after published(), or a slow job brings back an old text
  * if ($published?->sourceRevision === $document->revision) {
  *     return;   // nothing new, so no vector has to be computed
  * }
@@ -120,11 +122,16 @@ final readonly class PgVectorIngestion
 
     private ScopedTransaction $transaction;
 
+    private Observer $observer;
+
+    /** @param (\Closure(object): void)|null $listener gets a KnowledgeCallFinished after each call, for example your dispatcher */
     public function __construct(
         private Connection $connection,
-        private ContextStorage $context,
+        ContextStorage $context,
+        ?\Closure $listener = null,
     ) {
         $this->transaction = new ScopedTransaction($connection);
+        $this->observer = new Observer($context, $listener);
     }
 
     /**
@@ -133,54 +140,53 @@ final readonly class PgVectorIngestion
      * @param list<EmbeddedChunk>    $chunks   may be empty: a revision without text is found by no search
      * @param PublishedRevision|null $replaces the revision that is visible now, as `published()` returned it; null when none is
      *
-     * @throws KnowledgeStorageException   when the database did not answer; nothing was stored
+     * @throws KnowledgeStorageException   when the database did not answer; repeat the call when it has no SQLSTATE
      * @throws CorruptStorageException     when it did not keep the bits of a vector; nothing was stored
      * @throws UnusableConnectionException when its set-up does not enforce the access rules
      */
     public function ingest(Corpus $corpus, SourceDocument $document, array $chunks, ?PublishedRevision $replaces = null): IngestionOutcome
     {
-        $caller = Caller::of($this->context->find(Identity::class));
-        if (null === $caller) {
-            return IngestionOutcome::Denied;
-        }
-        $flaw = self::flaw($corpus, $chunks);
-        if (null !== $flaw) {
-            return $flaw;
-        }
-
-        $incoming = new IncomingRevision(caller: $caller, corpus: $corpus, document: $document, chunks: $chunks);
-
-        return $this->transaction->run(
-            role: KnowledgeRole::Writer,
-            caller: $caller,
-            work: fn(): IngestionOutcome => $this->mayWrite($caller, $corpus->id)
-                ? $this->publish($incoming, $replaces)
-                : IngestionOutcome::Denied,
+        $result = $this->observer->run(
+            operation: KnowledgeOperation::Ingest,
+            names: [$corpus->id, $document->id],
+            work: fn(?Caller $caller): IngestionOutcome|AccessObstacle => null === $caller
+                ? AccessObstacle::NotSignedIn
+                : self::flaw($corpus, $chunks) ?? $this->storeAs(
+                    new IncomingRevision(caller: $caller, corpus: $corpus, document: $document, chunks: $chunks),
+                    $replaces,
+                ),
         );
+
+        return $result instanceof AccessObstacle ? IngestionOutcome::Denied : $result;
     }
 
     /**
-     * Deletes the texts of a document and keeps its id, so that nothing can be stored under it again.
+     * Deletes the texts of a document and keeps its id, so that nothing can be stored under it in this corpus again.
      *
      * `Withdrawn` means that no search finds it from now on. An id that cannot exist is `Denied`.
      *
-     * @throws KnowledgeStorageException   when the database did not answer; the document is as it was
+     * @throws KnowledgeStorageException   when the database did not answer; the text may still be there, so repeat the call
      * @throws UnusableConnectionException when its set-up does not enforce the access rules
      */
     public function withdraw(string $corpusId, string $documentId): IngestionOutcome
     {
-        $caller = Caller::of($this->context->find(Identity::class));
-        if (null === $caller || !Name::areValid($corpusId, $documentId)) {
-            return IngestionOutcome::Denied;
-        }
-
-        return $this->transaction->run(
-            role: KnowledgeRole::Writer,
-            caller: $caller,
-            work: fn(): IngestionOutcome => $this->mayWrite($caller, $corpusId)
-                ? $this->markWithdrawn([$caller->tenantId, $corpusId, $documentId])
-                : IngestionOutcome::Denied,
+        $result = $this->observer->run(
+            operation: KnowledgeOperation::Withdraw,
+            names: [$corpusId, $documentId],
+            work: fn(?Caller $caller): IngestionOutcome|AccessObstacle => match (true) {
+                null === $caller => AccessObstacle::NotSignedIn,
+                !Name::areValid($corpusId, $documentId) => AccessObstacle::NotThere,
+                default => $this->transaction->run(
+                    role: KnowledgeRole::Writer,
+                    caller: $caller,
+                    work: fn(): IngestionOutcome|AccessObstacle => $this->mayWrite($caller, $corpusId)
+                        ? $this->markWithdrawn([$caller->tenantId, $corpusId, $documentId])
+                        : AccessObstacle::NotPermitted,
+                ),
+            },
         );
+
+        return $result instanceof AccessObstacle ? IngestionOutcome::Denied : $result;
     }
 
     /**
@@ -192,17 +198,33 @@ final readonly class PgVectorIngestion
      */
     public function published(string $corpusId, string $documentId): ?PublishedRevision
     {
-        $caller = Caller::of($this->context->find(Identity::class));
-        if (null === $caller || !Name::areValid($corpusId, $documentId)) {
-            return null;
-        }
+        $result = $this->observer->run(
+            operation: KnowledgeOperation::Published,
+            names: [$corpusId, $documentId],
+            work: fn(?Caller $caller): PublishedRevision|AccessObstacle|null => match (true) {
+                null === $caller => AccessObstacle::NotSignedIn,
+                !Name::areValid($corpusId, $documentId) => AccessObstacle::NotThere,
+                default => $this->transaction->run(
+                    role: KnowledgeRole::Writer,
+                    caller: $caller,
+                    work: fn(): PublishedRevision|AccessObstacle|null => $this->mayWrite($caller, $corpusId)
+                        ? self::revision($this->one(self::DOCUMENT, [$caller->tenantId, $corpusId, $documentId]))
+                        : AccessObstacle::NotPermitted,
+                ),
+            },
+        );
 
+        return $result instanceof AccessObstacle ? null : $result;
+    }
+
+    private function storeAs(IncomingRevision $incoming, ?PublishedRevision $replaces): IngestionOutcome|AccessObstacle
+    {
         return $this->transaction->run(
             role: KnowledgeRole::Writer,
-            caller: $caller,
-            work: fn(): ?PublishedRevision => $this->mayWrite($caller, $corpusId)
-                ? self::revision($this->one(self::DOCUMENT, [$caller->tenantId, $corpusId, $documentId]))
-                : null,
+            caller: $incoming->caller,
+            work: fn(): IngestionOutcome|AccessObstacle => $this->mayWrite($incoming->caller, $incoming->corpus->id)
+                ? $this->publish($incoming, $replaces)
+                : AccessObstacle::NotPermitted,
         );
     }
 

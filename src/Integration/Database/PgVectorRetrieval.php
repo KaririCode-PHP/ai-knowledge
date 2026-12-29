@@ -7,6 +7,8 @@ namespace KaririCode\AI\Knowledge\Integration\Database;
 use KaririCode\AI\Knowledge\Contract\ScopedRetrieval;
 use KaririCode\AI\Knowledge\Core\Caller;
 use KaririCode\AI\Knowledge\Core\Name;
+use KaririCode\AI\Knowledge\Enum\AccessObstacle;
+use KaririCode\AI\Knowledge\Enum\KnowledgeOperation;
 use KaririCode\AI\Knowledge\Enum\MaterializationRefusal;
 use KaririCode\AI\Knowledge\Enum\RetrievalRefusal;
 use KaririCode\AI\Knowledge\Exception\CorruptStorageException;
@@ -22,7 +24,6 @@ use KaririCode\AI\Knowledge\ValueObject\RetrievalHit;
 use KaririCode\AI\Knowledge\ValueObject\SearchBudget;
 use KaririCode\AI\Knowledge\ValueObject\SourceDocument;
 use KaririCode\Contract\Context\ContextStorage;
-use KaririCode\Contract\Security\Identity;
 use KaririCode\Database\Contract\Connection;
 
 /**
@@ -122,60 +123,77 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
 
     private ScopedTransaction $transaction;
 
+    private Observer $observer;
+
     /** @var \Closure(): \DateTimeImmutable */
     private \Closure $clock;
 
-    /** @param (\Closure(): \DateTimeImmutable)|null $clock the time of an evidence record; the clock of the machine by default */
+    /**
+     * @param (\Closure(): \DateTimeImmutable)|null $clock    the time of an evidence record; the clock of the machine by default
+     * @param (\Closure(object): void)|null         $listener gets a KnowledgeCallFinished after each call, for example your dispatcher
+     */
     public function __construct(
         private Connection $connection,
-        private ContextStorage $context,
+        ContextStorage $context,
         ?\Closure $clock = null,
+        ?\Closure $listener = null,
     ) {
         $this->transaction = new ScopedTransaction($connection);
+        $this->observer = new Observer($context, $listener);
         $this->clock = $clock ?? static fn(): \DateTimeImmutable => new \DateTimeImmutable();
     }
 
     #[\Override]
     public function search(Corpus $corpus, EmbeddingVector $question, SearchBudget $budget): array|RetrievalRefusal
     {
-        $caller = Caller::of($this->context->find(Identity::class));
-        if (null === $caller) {
-            return RetrievalRefusal::Denied;
-        }
-        if (!$question->space->equals($corpus->space)) {
-            return RetrievalRefusal::IncompatibleSpace;
-        }
+        $result = $this->observer->run(
+            operation: KnowledgeOperation::Search,
+            names: [$corpus->id],
+            work: fn(?Caller $caller): array|RetrievalRefusal|AccessObstacle => match (true) {
+                null === $caller => AccessObstacle::NotSignedIn,
+                !$question->space->equals($corpus->space) => RetrievalRefusal::IncompatibleSpace,
+                default => $this->withinTime(caller: $caller, corpus: $corpus, question: $question, budget: $budget),
+            },
+        );
 
+        return $result instanceof AccessObstacle ? RetrievalRefusal::Denied : $result;
+    }
+
+    #[\Override]
+    public function materialize(ChunkReference $reference, string $invocationId): Evidence|MaterializationRefusal
+    {
+        $result = $this->observer->run(
+            operation: KnowledgeOperation::Materialize,
+            names: [$reference->corpusId, $reference->documentId, $invocationId],
+            work: fn(?Caller $caller): Evidence|MaterializationRefusal|AccessObstacle => match (true) {
+                !Name::isValid($invocationId) => MaterializationRefusal::InvalidInvocation,
+                null === $caller => AccessObstacle::NotSignedIn,
+                !self::couldExist($reference) => AccessObstacle::NotThere,
+                default => $this->transaction->run(
+                    role: KnowledgeRole::Reader,
+                    caller: $caller,
+                    work: fn(): Evidence|MaterializationRefusal|AccessObstacle => $this->read(caller: $caller, reference: $reference, invocationId: $invocationId),
+                ),
+            },
+        );
+
+        return $result instanceof AccessObstacle ? MaterializationRefusal::Unavailable : $result;
+    }
+
+    /** @return list<RetrievalHit>|RetrievalRefusal|AccessObstacle */
+    private function withinTime(Caller $caller, Corpus $corpus, EmbeddingVector $question, SearchBudget $budget): array|RetrievalRefusal|AccessObstacle
+    {
         try {
             return $this->transaction->run(
                 role: KnowledgeRole::Reader,
                 caller: $caller,
-                work: fn(): array|RetrievalRefusal => $this->refusal($caller, $corpus)
+                work: fn(): array|RetrievalRefusal|AccessObstacle => $this->refusal($caller, $corpus)
                     ?? $this->nearest(caller: $caller, corpus: $corpus, question: $question, budget: $budget),
                 milliseconds: $budget->milliseconds,
             );
         } catch (KnowledgeStorageException $failure) {
             return self::QUERY_CANCELED === $failure->sqlState ? RetrievalRefusal::TimeLimitReached : throw $failure;
         }
-    }
-
-    #[\Override]
-    public function materialize(ChunkReference $reference, string $invocationId): Evidence|MaterializationRefusal
-    {
-        if (!Name::isValid($invocationId)) {
-            return MaterializationRefusal::InvalidInvocation;
-        }
-
-        $caller = Caller::of($this->context->find(Identity::class));
-        if (null === $caller || !self::couldExist($reference)) {
-            return MaterializationRefusal::Unavailable;
-        }
-
-        return $this->transaction->run(
-            role: KnowledgeRole::Reader,
-            caller: $caller,
-            work: fn(): Evidence|MaterializationRefusal => $this->read(caller: $caller, reference: $reference, invocationId: $invocationId),
-        );
     }
 
     /** A reference can come from anywhere. PostgreSQL would answer some texts with an error instead of no row. */
@@ -191,12 +209,12 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
     }
 
     /** Asks for the grant and the space before anything is compared. */
-    private function refusal(Caller $caller, Corpus $corpus): ?RetrievalRefusal
+    private function refusal(Caller $caller, Corpus $corpus): RetrievalRefusal|AccessObstacle|null
     {
         $row = $this->one(self::ACCESS, [$corpus->revision, $caller->tenantId, $corpus->id, $caller->actorId]);
 
         return match (true) {
-            null === $row => RetrievalRefusal::Denied,
+            null === $row => AccessObstacle::NotPermitted,
             $row->isNull('embedding_model') => RetrievalRefusal::UnknownCorpus,
             true !== self::space($row)?->equals($corpus->space) => RetrievalRefusal::IncompatibleSpace,
             default => null,
@@ -233,7 +251,7 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
     }
 
     /** The grant and the document are locked first. Nothing that a later statement reads can change after that. */
-    private function read(Caller $caller, ChunkReference $reference, string $invocationId): Evidence|MaterializationRefusal
+    private function read(Caller $caller, ChunkReference $reference, string $invocationId): Evidence|MaterializationRefusal|AccessObstacle
     {
         $this->transaction->queueReader(['grant', $caller->tenantId, $reference->corpusId, $caller->actorId]);
         $this->transaction->queueReader(['document', $caller->tenantId, $reference->corpusId, $reference->documentId]);
@@ -245,7 +263,7 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
             $reference->corpusRevision, $source->text('source_revision'),
         ]);
         if (null === $source || null === $text) {
-            return MaterializationRefusal::Unavailable;
+            return $this->whatIsMissing($caller, $reference);
         }
 
         $lineage = self::lineage(caller: $caller, reference: $reference, source: $source, text: $text);
@@ -253,11 +271,19 @@ final readonly class PgVectorRetrieval implements ScopedRetrieval
             return MaterializationRefusal::IntegrityMismatch;
         }
         if ($lineage->provenanceHash !== $reference->provenanceHash) {
-            return MaterializationRefusal::Unavailable;
+            return AccessObstacle::NotThere;
         }
 
         return Evidence::of(lineage: $lineage, content: $text->text('content'), invocationId: $invocationId, capturedAt: ($this->clock)())
             ?? MaterializationRefusal::IntegrityMismatch;
+    }
+
+    /** Only the listener learns the difference. */
+    private function whatIsMissing(Caller $caller, ChunkReference $reference): AccessObstacle
+    {
+        return null === $this->one(self::ACCESS, [$reference->corpusRevision, $caller->tenantId, $reference->corpusId, $caller->actorId])
+            ? AccessObstacle::NotPermitted
+            : AccessObstacle::NotThere;
     }
 
     /** The lineage of the stored values, computed again; null when one of them is not a value that could be stored. */

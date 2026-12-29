@@ -90,7 +90,7 @@ final readonly class ScopedTransaction
     }
 
     /**
-     * Runs the work and commits, or changes nothing and throws.
+     * Runs the work and commits, or throws. Then nothing changed, unless the connection broke after the COMMIT was sent.
      *
      * @template T
      *
