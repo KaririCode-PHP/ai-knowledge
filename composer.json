@@ -43,7 +43,14 @@
             "kcode --no-docker docs:references",
             "kcode --no-docker docs:examples:run"
         ],
-        "security": "kcode security:scan",
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "kcode secret:scan --self-test",
+            "kcode secret:scan",
+            "kcode test --group=fail-closed"
+        ],
         "sbom": "kcode sbom sbom.cdx.json",
         "check": [
             "@cs-check",
@@ -54,13 +61,6 @@
             "@test",
             "@mutation",
             "@docs-check"
-        ],
-        "security:preflight": [
-            "@composer validate --strict",
-            "@composer audit --locked",
-            "@composer audit --locked --working-dir=.kcode",
-            "kcode secret:scan --self-test",
-            "kcode secret:scan"
         ]
     },
     "authors": [
