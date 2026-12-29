@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Validate research CLI arguments via the server array on PHP 8.4 and 8.5.
+
 - Boot the research ChatModel via Framework and DI. Analyze the full tree
   and exercise both receipt timings with isolated AI sources in CI.
 

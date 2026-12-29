@@ -5,7 +5,12 @@ declare(strict_types=1);
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\StrictJsonReader;
 
-require $argv[1];
+$arguments = $_SERVER['argv'] ?? null;
+$autoload = is_array($arguments) ? ($arguments[1] ?? null) : null;
+if (!is_string($autoload) || '' === $autoload) {
+    throw new InvalidArgumentException('Expected Composer autoload path');
+}
+require $autoload;
 
 while (false !== ($line = fgets(STDIN))) {
     try {

@@ -72,11 +72,12 @@ function verify(bool $ok, string $stage): void
 
 $root = require __DIR__ . '/dependencies.php';
 verify(is_string($root), 'Research dependency root');
-verify(4 === count($argv) && in_array($argv[3], ['timely', 'late'], true), 'Expected executable, model and receipt timing');
-$late = $argv[3] === 'late';
+$arguments = $_SERVER['argv'] ?? null;
+verify(is_array($arguments) && 4 === count($arguments) && is_string($arguments[1] ?? null) && is_string($arguments[2] ?? null) && in_array(($arguments[3] ?? null), ['timely', 'late'], true), 'Expected executable, model and receipt timing');
+$late = $arguments[3] === 'late';
 $source = trim((string) fgets(STDIN));
 verify($source === 'Invoice 42 is paid.', 'Unexpected synthetic source');
-$provider = new class ($argv[1], $argv[2]) implements ChatProvider {
+$provider = new class ($arguments[1], $arguments[2]) implements ChatProvider {
     public int $calls = 0;
 
     public function __construct(private string $cli, private string $weights) {}
