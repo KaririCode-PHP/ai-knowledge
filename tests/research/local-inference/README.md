@@ -131,3 +131,33 @@ Separately, the isolated Exception 3 experiment's 2,004-row output passed
 the ordered single-user PostgreSQL transfer diagnostic, including the
 rounding divergence and the deliberate one-row mismatch. This transfer
 test cannot establish tenant isolation.
+
+## Two-session retrieval control
+
+Run this optional diagnostic separately, after the inference experiment or
+in another disposable cluster. It commits test tables and a cluster-wide
+NOLOGIN role. Use a **fresh, disposable PostgreSQL 17 cluster** on IPv4
+loopback, with pgvector 1.0.0 available and PDO PostgreSQL enabled. Supply
+PGPORT, PGUSER and PGPASSWORD for the local setup role. From the repo root:
+
+    export PGHOST=127.0.0.1 PGDATABASE=k1_lab
+    createdb k1_lab
+    psql -X -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION vector'
+    php tests/research/local-inference/retrieval.php
+
+Discard the test cluster after the run. Do not point this at an existing
+application database. CI analyzes this script but does not start PostgreSQL.
+
+The controlled fixture has two eligible rows and a two-row budget. The
+third slot detects overflow. The oracle requires the entire expected tie
+before looking up the first chunk. TenantContext, LayeredAuthorizer and
+Database are exercised with a synthetic principal. The reader switches to
+a restricted non-owner role in every transaction. The tenant and actor
+settings are transaction-local, unlike a session-wide connection hook.
+
+The materialization query uses READ COMMITTED and locks both the grant
+and document rows for share. This is the read decision point. An earlier
+committed revocation or tombstone yields no body. A later writer must time
+out with SQLSTATE 55P03 while those locks are held and succeed after commit.
+The test covers these four schedules on one database, not external policy
+changes, arbitrary corpora or production connection-pool admission.

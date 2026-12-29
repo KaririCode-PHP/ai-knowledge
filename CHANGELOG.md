@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Exercise exact retrieval with Database, Authorization and Tenancy in the
+  isolated consumer. Check both orders of revocation and tombstone writes.
+
 - Validate research CLI arguments via the server array on PHP 8.4 and 8.5.
 
 - Boot the research ChatModel via Framework and DI. Analyze the full tree

@@ -7,6 +7,14 @@ K1-04, K1-05, K1-07 and K1-08. These are infrastructure diagnostics with
 synthetic actors and data, not a production adapter, application-level
 authorization decision or ASVS/ARFA claim.
 
+## Two-session experiment on 2026-12-29
+
+The [consumer instructions](../../tests/research/local-inference/README.md)
+describe the runnable grant and tombstone experiment. PHP 8.4.29 with
+Database 5.1.1, Authorization 5.3.0, Tenancy 5.3.0, PostgreSQL 17.12 and
+pgvector 1.0.0 passed both write orders on disposable local connections.
+This narrower run does not replace the archived studies below.
+
 ## Retained observations
 
 Three independently captured prior research outputs were checked against

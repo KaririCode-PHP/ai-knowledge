@@ -1,0 +1,12 @@
+CREATE ROLE k1_reader NOLOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE TABLE k1_docs (tenant text, corpus text, chunk int, revision int, space text, embedding vector(2), body text, deleted boolean DEFAULT false, PRIMARY KEY (tenant,corpus,chunk));
+CREATE TABLE k1_grants (tenant text, actor text, corpus text, allowed boolean, PRIMARY KEY (tenant,actor,corpus));
+INSERT INTO k1_grants VALUES ('tenant-a','actor-a','books',true);
+INSERT INTO k1_docs VALUES ('tenant-a','books',1,1,'fixture-v1','[1,1]','Invoice 42 is paid.'),('tenant-a','books',2,1,'fixture-v1','[1,-1]','Invoice 77 is paid.'),('tenant-b','books',1,1,'fixture-v1','[1,0]','Invoice 99 is private.'),('tenant-a','books',3,1,'other','[1,0]','Invoice 88 is private.');
+ALTER TABLE k1_docs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE k1_docs FORCE ROW LEVEL SECURITY;
+ALTER TABLE k1_grants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE k1_grants FORCE ROW LEVEL SECURITY;
+CREATE POLICY scoped_docs ON k1_docs USING (tenant = current_setting('k1.tenant',true));
+CREATE POLICY scoped_grants ON k1_grants USING (tenant = current_setting('k1.tenant',true) AND actor = current_setting('k1.actor',true));
+GRANT SELECT ON k1_docs,k1_grants TO k1_reader;
