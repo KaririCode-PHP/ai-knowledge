@@ -97,7 +97,7 @@
     "prefer-stable": true,
     "extra": {
         "kariricode": {
-            "spec": "4.11.0",
+            "spec": "4.11.1",
             "error-code-range": "AIK 5900–5999"
         }
     }
