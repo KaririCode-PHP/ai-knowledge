@@ -57,6 +57,19 @@ jobs:
           kcode --no-docker docs:examples:run --json
           kcode --no-docker security
           kcode --no-docker run phpunit
+      - name: Check the Framework consumer with pinned AI sources and a synthetic response
+        run: |
+          bash tools/ci/setup-inference.sh
+          kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G
+          provider="$RUNNER_TEMP/synthetic-provider"
+          cat > "$provider" <<'SH'
+          #!/bin/sh
+          echo '{"number":42} [end of text]'
+          SH
+          chmod +x "$provider"
+          for timing in late timely; do
+            echo 'Invoice 42 is paid.' | php tests/research/local-inference/probe.php "$provider" unused "$timing"
+          done
       - name: Validate draft fixtures (not runtime admission)
         run: |
           python3 -m venv "$RUNNER_TEMP/schema-venv"

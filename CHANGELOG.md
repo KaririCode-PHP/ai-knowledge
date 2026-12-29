@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Boot the research ChatModel via Framework and DI. Analyze the full tree
+  and exercise both receipt timings with isolated AI sources in CI.
+
 - Bind internal chunk lineage to source bytes, authenticated tenant and
   configured L2 space using the Serializer observed reader and canonical JSON.
 

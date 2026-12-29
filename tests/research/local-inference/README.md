@@ -6,9 +6,11 @@ tools, billable dispatch, or runtime admission are involved.
 
 ## Reproduction
 
-Place the four worktrees in sibling directories named ai-knowledge,
-ai-platform, ai-agent and mcp. Install locked Composer dependencies including
-development dependencies in ai-platform and mcp. The experiment uses KaririCode Database for fresh SQLite connections.
+From the Knowledge root run `bash tools/ci/setup-inference.sh` with Git and
+Composer. It fetches three public source revisions and builds one isolated
+consumer under `build/inference`. The experiment uses Framework 6.6.0 to
+boot a service provider and DI 5.4.1 to resolve the shared ChatModel. The
+consumer uses KaririCode Database for fresh SQLite connections.
 It loads the Agent test context and MCP test desk and caller from source. Run on Linux x86-64
 with PHP 8.4, PDO SQLite, Sodium, mbstring, Python 3.10+, GNU timeout and psql 17.
 Use the official checksummed DevKit for each repository's separate gates.
@@ -80,30 +82,22 @@ two inferences. The PHP consumer accepts the timing argument after the CLI
 and model paths. Use the Python driver for digest checks and SQL controls.
 
 The operational runs used the component commits listed below with PHP 8.4.29,
-PostgreSQL 17.12 and pgvector 1.0.0. The model runs on CPU. This opt-in test
-runs separately from the Knowledge draft CI. The historical manual budget
+PostgreSQL 17.12 and pgvector 1.0.0. The model runs on CPU. The real model run is opt-in.
+CI uses a deterministic synthetic process for both receipt timings. The historical manual budget
 flow below is retained only as a record of the earlier experiment.
 
 ## Static analysis with actual development dependencies
 
-This probe depends on source and development fixtures from three separate
-worktrees. A package-only install cannot resolve those classes; do not
-suppress them or add unpublished packages to the Knowledge runtime lock.
-Check out the exact development candidates below and install their locked
-dependencies (including dev autoloading). In particular, use a full MCP
-checkout: its distribution archive omits the test fixtures.
+The [setup script](../../../tools/ci/setup-inference.sh) pins the exact source
+commits, including Agent and MCP test fixtures omitted from distributions.
+[consumer.json](consumer.json) specifies the released KaririCode dependencies.
+Composer resolves transitive dependencies at setup and audits the generated
+consumer lock. The library retains its separate, committed lock.
 
-| Project | Candidate used for the dependency analysis |
-| --- | --- |
-| Platform | `0d5d9192765c7cbd5d55ee253df5a109b69bea87` |
-| Agent | `60d2e181aafe8236aa222773f785949fd741c375` |
-| MCP | `c48a6db8e8b7b98be3fa01e24a8bded7f7a2058f` |
+From the Knowledge root with the workflow-pinned DevKit 1.15.0:
 
-From the Knowledge root, with the workflow-pinned DevKit 1.14.0:
-
-```bash
-KC_AI_RESEARCH_ROOT=/path/to/sibling/worktrees kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G --autoload-file=tests/research/local-inference/dependencies.php
-```
+    bash tools/ci/setup-inference.sh
+    kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G
 
 The analysis retains the root configuration and all its paths. The
 bootstrap registers actual Composer and fixture classes; it introduces no

@@ -11,8 +11,7 @@ final readonly class EmbeddingSpace
         public string $model,
         public string $revision,
         public int $dimensions,
-    ) {
-    }
+    ) {}
 
     public static function l2(string $model, string $revision, int $dimensions): ?self
     {

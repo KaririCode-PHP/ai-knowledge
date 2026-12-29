@@ -31,6 +31,7 @@ use KaririCode\AI\Platform\Chat\CapabilitySet;
 use KaririCode\AI\Platform\Chat\ChatCapability;
 use KaririCode\AI\Platform\Chat\ChatRequest;
 use KaririCode\AI\Platform\Chat\StructuredValue;
+use KaririCode\AI\Platform\Contract\ChatModel;
 use KaririCode\AI\Platform\Contract\ChatProvider;
 use KaririCode\AI\Platform\Contract\SemanticRule;
 use KaririCode\AI\Platform\Governance\DispatchOutcome;
@@ -44,10 +45,15 @@ use KaririCode\AI\Platform\Provider\ResponsePolicy;
 use KaririCode\AI\Platform\Schema\IntegerSchema;
 use KaririCode\AI\Platform\Schema\ObjectSchema;
 use KaririCode\Contract\Context\ContextStorage;
+use KaririCode\Contract\DI\BindableContainer;
+use KaririCode\Contract\DI\ServiceProvider;
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Database\Contract\Connection;
 use KaririCode\Database\Core\Connection\ConnectionFactory;
 use KaririCode\Database\ValueObject\ConnectionParams;
+use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\Framework\Core\Application\Application;
+use KaririCode\Framework\Enum\Environment;
 use KaririCode\Mcp\Core\Codec\MessageReader;
 use KaririCode\Mcp\Core\Codec\Request;
 use KaririCode\Mcp\Core\RequestDigest;
@@ -59,7 +65,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 /** @phpstan-assert true $ok */
 function verify(bool $ok, string $stage): void
 {
-    if (!$ok) {
+    if (! $ok) {
         throw new RuntimeException($stage);
     }
 }
@@ -112,19 +118,44 @@ $rule = new class implements SemanticRule {
         return $value->fields === ['number' => 42];
     }
 };
-verify(!$rule->accepts(StructuredValue::fromDecoded(new JsonObject(['number' => 99]))), 'Foreign evidence');
-$model = new BoundedChatModel(provider: $provider, policy: new ResponsePolicy(provider: 'qwen-local', revision: 'b6000', maxBytes: 128, maxDepth: 2), semantics: $rule);
+verify(! $rule->accepts(StructuredValue::fromDecoded(new JsonObject(['number' => 99]))), 'Foreign evidence');
+$container = new Container();
+$services = new class ($provider, $rule) implements ServiceProvider {
+    public function __construct(private ChatProvider $provider, private SemanticRule $rule) {}
+
+    public function register(BindableContainer $container): void
+    {
+        $container->instance(ChatProvider::class, $this->provider);
+        $container->instance(SemanticRule::class, $this->rule);
+        $container->instance(ResponsePolicy::class, new ResponsePolicy(provider: 'qwen-local', revision: 'b6000', maxBytes: 128, maxDepth: 2));
+        $container->bind(ChatModel::class, BoundedChatModel::class, singleton: true);
+    }
+
+    public function boot(): void {}
+};
+$app = Application::create(
+    basePath: __DIR__,
+    environment: Environment::Testing,
+    container: $container,
+    providers: [$services],
+);
+$report = $app->boot();
+$model = $container->get(ChatModel::class);
+verify($model instanceof BoundedChatModel && count($report->providers) === 1, 'Framework composition');
+verify($container->get(ChatModel::class) === $model, 'Shared model');
+echo "PASS framework boot and DI resolution\n";
 $caller = Caller::of('actor-a', 'tenant-a');
 $context = new SyntheticContext($caller);
 $file = tempnam(sys_get_temp_dir(), 'kc-local-');
 verify(is_string($file), 'Disposable SQLite path');
 $open = static function () use ($file): Connection {
     $params = new ConnectionParams(driver: 'pdo_sqlite', database: $file, driverOptions: [PDO::ATTR_TIMEOUT => 15]);
-    $writer = (new ConnectionFactory())->createConnection($params);
+    $writer = new ConnectionFactory()->createConnection($params);
     $writer->executeStatement('PRAGMA foreign_keys = ON');
 
     return $writer;
 };
+
 try {
     $connection = $open();
     $agentSql = file_get_contents($root . '/ai-agent/resources/database/agent.sql');
@@ -158,13 +189,13 @@ try {
     $executor = new GovernedInferenceExecutor($store, $authority);
     $validated = false;
     $dispatch = static function () use ($model, $source, $late, $authority, $receipt, $signature, $connection, &$validated): DispatchOutcome {
-        verify(!$connection->isTransactionActive(), 'External call inside transaction');
+        verify(! $connection->isTransactionActive(), 'External call inside transaction');
         $answer = $model->chat(new ChatRequest(
             prompt: $source . ' Return a JSON object with the numeric invoice number as key number.',
             capability: ChatCapability::StructuredResponse,
             schema: new ObjectSchema(['number' => new IntegerSchema(minimum: 1, maximum: 999)]),
         ));
-        if (!$late) {
+        if (! $late) {
             verify($authority->record('tenant-a', $receipt, $signature) === BudgetDecision::Apply, 'Persist receipt');
         }
         $validated = $answer->value?->fields === ['number' => 42];
@@ -176,7 +207,7 @@ try {
     $execution = $executor->execute(authenticatedTenant: 'tenant-a', reservation: $reservation, dispatch: $dispatch);
     verify($validated, 'Provider did not complete the expected read');
     $fresh = new DatabaseBudgetStore($open());
-    $retry = (new GovernedInferenceExecutor($fresh, $authority))->execute(authenticatedTenant: 'tenant-a', reservation: $reservation, dispatch: $dispatch);
+    $retry = new GovernedInferenceExecutor($fresh, $authority)->execute(authenticatedTenant: 'tenant-a', reservation: $reservation, dispatch: $dispatch);
     verify($retry->status === SettlementStatus::NotDispatched && $retry->decision === BudgetDecision::Replay && $provider->calls === 1, 'Duplicate inference');
     if ($late) {
         verify($execution->status === SettlementStatus::HeldUnknown && null === $execution->result && null === $execution->actualMicros, 'Unconfirmed output escaped');
@@ -185,7 +216,7 @@ try {
         verify($authority->record('tenant-a', $receipt, $signature) === BudgetDecision::Apply, 'Late receipt');
         $reader = new DatabaseChargeAuthority(writer: $open(), source: $issuer, publicKey: $public);
         verify($fresh->reconcile('tenant-a', $reservation, $reader) === BudgetDecision::Apply, 'Late settlement');
-        verify((new DatabaseBudgetStore($open()))->reconcile('tenant-a', $reservation, $reader) === BudgetDecision::Replay, 'Settlement replay');
+        verify(new DatabaseBudgetStore($open())->reconcile('tenant-a', $reservation, $reader) === BudgetDecision::Replay, 'Settlement replay');
     }
     verify($open()->executeQuery('SELECT reserved_micros, admission_spent FROM kc_ai_budget')->fetchNumeric() === [0, 7], 'Single settlement');
     if ($late) {
@@ -206,7 +237,7 @@ try {
     $reader = new MessageReader();
     $call = $reader->read($wire);
     verify($call instanceof Request && $call->method === 'tools/call', 'MCP request');
-    verify(!($reader->read(str_replace('"id":42', '"id":42,"id":99', $wire)) instanceof Request), 'Ambiguous arguments');
+    verify(! ($reader->read(str_replace('"id":42', '"id":42,"id":99', $wire)) instanceof Request), 'Ambiguous arguments');
     $tool = $call->params->members['name'] ?? null;
     $arguments = $call->params->members['arguments'] ?? null;
     verify(is_string($tool) && $arguments instanceof JsonObject, 'Typed MCP arguments');
@@ -233,7 +264,7 @@ try {
         {
             $caller = $this->context->find(Identity::class);
 
-            return $caller !== null && !$caller->isAnonymous()
+            return $caller !== null && ! $caller->isAnonymous()
                 && $binding->actorId === $caller->subject
                 && $binding->tenantId === $caller->claim('tenant_id')
                 && $binding->target->tool === 'find_invoice'
@@ -272,14 +303,14 @@ try {
     $authorize = static fn(): PreDispatchDecision => $gate->authorize(binding: $pending->checkpoint->binding, recheck: $recheck, attemptKey: $identity->attemptId);
     $context->clear();
     verify($authorize() === PreDispatchDecision::BindingMismatch, 'Missing principal');
-    verify(!$desk->say($wire)->isAnswer(), 'MCP refused missing principal');
+    verify(! $desk->say($wire)->isAnswer(), 'MCP refused missing principal');
     foreach ([Caller::of('actor-b', 'tenant-a'), Caller::of('actor-a', 'tenant-b')] as $other) {
         $context->store(Identity::class, $other);
         verify($authorize() === PreDispatchDecision::BindingMismatch, 'Principal changed after recovery');
     }
     verify($open()->executeQuery('SELECT COUNT(*) FROM kc_ai_agent_receipt')->fetchOne() === 0, 'Premature claim');
     $context->store(Identity::class, $caller);
-    verify($authorize() === PreDispatchDecision::Authorized && !$connection->isTransactionActive(), 'Dispatch permit');
+    verify($authorize() === PreDispatchDecision::Authorized && ! $connection->isTransactionActive(), 'Dispatch permit');
     $answer = $desk->say($wire);
     verify($answer->isAnswer() && $answer->at('result', 'structuredContent', 'id') === 42, 'Server response');
     verify($answer->at('result', 'structuredContent', 'total') === 17, 'Unexpected record');
@@ -290,7 +321,7 @@ try {
     verify($open()->executeQuery('SELECT status FROM kc_ai_agent_outbox')->fetchFirstColumn() === ['closed'], 'Retire intent');
     $desk->rights->revoke('find_invoice');
     verify($authorize() === PreDispatchDecision::PolicyDenied, 'Agent revocation');
-    verify(!$desk->say($wire)->isAnswer() && $desk->findInvoice->runs === 1, 'Independent server revocation');
+    verify(! $desk->say($wire)->isAnswer() && $desk->findInvoice->runs === 1, 'Independent server revocation');
     verify($restart->register($bind($digest), 5) === PersistenceOutcome::Replayed, 'Replay');
     verify($restart->register($bind(str_repeat('f', 64)), 5) === PersistenceOutcome::Conflict, 'Conflicting replay');
     echo "PASS invoice=42 inference=1 mcp_read=1 identity_recheck=passed revoked_retry=denied agent=succeeded outbox=closed replay=1 conflict=1 settled_micros=7\n";

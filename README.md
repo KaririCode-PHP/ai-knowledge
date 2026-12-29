@@ -209,12 +209,11 @@ mandatory dependencies on them.
 | Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
 | Runtime quality, security and performance | NOT_RUN: there is no production runtime source |
 | Signed Serializer dependency | PASS of the entry prerequisite; see [K1 entry gate](docs/quality/K1-ENTRY-GATE.md) |
-| Full local engineering quality | BLOCKED by the cross-project opt-in research scripts referencing unpublished APIs and separate undeclared dependencies; see [admission plan](docs/quality/ADMISSION.md) |
+| Full local engineering quality | Full PHPStan requires the isolated consumer setup below; admission pending; see [admission plan](docs/quality/ADMISSION.md) |
 
 See the [admission plan](docs/quality/ADMISSION.md) and [K1 package entry
 record](docs/quality/K1-PACKAGE-ENTRY.md). The candidate CI pins signed DevKit
-1.14.0 with Specification 4.11.0; the signed [Specification 4.10.3](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
-is available for the forthcoming runtime review. The retained manifest
+1.15.0 with Specification 4.11.0. The retained manifest
 declaration has not been promoted. Documentation and schema validation
 are not runtime certification.
 
@@ -226,7 +225,7 @@ is governed by Semantic Versioning and Specification §32.
 
 ## Development
 
-Use the signed, admitted [DevKit 1.14.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0).
+Use the signed, admitted [DevKit 1.15.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.15.0).
 Follow its consumer provenance verification and the exact pinned values in
 the [CI workflow](.github/workflows/ci.yml); do not execute an unverified PHAR.
 Then run the applicable draft checks locally before pushing:
@@ -235,6 +234,9 @@ Then run the applicable draft checks locally before pushing:
 composer validate --strict
 composer install --no-interaction --no-plugins --no-scripts
 composer audit --locked --abandoned=fail --no-plugins --no-scripts
+kcode --no-docker init
+bash tools/ci/setup-inference.sh
+kcode --no-docker run phpstan analyse --no-progress --memory-limit=1G
 kcode --no-docker docs:lint
 kcode --no-docker secret:scan
 kcode --no-docker docs:examples:run --json
@@ -245,9 +247,9 @@ python3 tests/validate_schemas.py
 The [CI workflow](.github/workflows/ci.yml) verifies the draft checks on PHP
 8.4 and 8.5. The [K1 package-entry record](docs/quality/K1-PACKAGE-ENTRY.md)
 separates configuration checks from runtime, independent security and
-release admission. Run the full `kcode quality` gate as well; its current research-script
-blockers are recorded, not suppressed. Full runtime gates apply when
-implementation begins.
+release admission. Run the full `kcode quality` gate as well. The consumer
+setup is required for development analysis only. It leaves the package
+manifest and runtime lock untouched.
 
 ## Documentation
 

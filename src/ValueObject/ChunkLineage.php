@@ -22,8 +22,7 @@ final readonly class ChunkLineage
         public string $canonicalJson,
         public string $provenanceHash,
         public EmbeddingSpace $space,
-    ) {
-    }
+    ) {}
 
     public static function verify(
         string $json,

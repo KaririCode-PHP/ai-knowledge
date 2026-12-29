@@ -38,8 +38,8 @@ final class ChunkLineageTest extends TestCase
         $json = json_encode(array_reverse($fixture, true), JSON_THROW_ON_ERROR);
         $space = EmbeddingSpace::l2(model: self::MODEL, revision: self::REVISION, dimensions: 3);
         self::assertNotNull($space);
-        $envelope = static fn (string $input, string $digest): string => '{"provenance_hash":"' . $digest . '",' . substr($input, 1);
-        $verify = static fn (string $input, string $digest): ?ChunkLineage => ChunkLineage::verify(
+        $envelope = static fn(string $input, string $digest): string => '{"provenance_hash":"' . $digest . '",' . substr($input, 1);
+        $verify = static fn(string $input, string $digest): ?ChunkLineage => ChunkLineage::verify(
             json: $envelope($input, $digest),
             authenticatedTenant: 'tenant_alpha',
             space: $space,

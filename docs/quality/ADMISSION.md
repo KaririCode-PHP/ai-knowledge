@@ -10,8 +10,8 @@ no owner G6 policy, does not select a scanner or relax the existing gates.
 | Gate | Required runtime outcome | Current scope |
 | --- | --- | --- |
 | Documentation | Complete spec, coherent contracts, valid examples and links | Draft artifacts can be checked |
-| Quality | PHPUnit, coverage floors, PHPStan max, Psalm 1, PER-CS 3.0, complexity, conformance | Partial — internal vector primitive; full PHPStan still FAIL on research dependencies |
-| Mutation | Domain MSI and covered MSI at least 80% | Partial — vector primitive mutation only; full K1 NOT_RUN |
+| Quality | PHPUnit, coverage floors, PHPStan max, Psalm 1, PER-CS 3.0, complexity, conformance | Partial — full PHPStan passes locally with the isolated consumer |
+| Mutation | Domain MSI and covered MSI at least 80% | Partial — vector and lineage primitives only; full K1 NOT_RUN |
 | Performance | Algorithmic audit; measured lanes when required, reproducible benchmark | Partial — algorithmic audit of vector primitive only |
 | Security | Official security scan and secret scan; applicable ASVS evidence | Runtime security NOT_RUN; document secret scan separately |
 | Architecture | ARFA level reviewer and behavioral evidence, fail-closed admission | NOT_RUN; level not declared |
@@ -42,11 +42,13 @@ The conformance test checks the CI bootstrap structure only. It is not a
 runtime test or evidence of K1 adapter admission. The provenance-only change did not suppress the full `kcode quality` gate.
 The 2026-12-27 signed Serializer 4.0.0 dependency refresh closes the missing
 `StrictJsonReader::readObserved()` prerequisite and corrects the numeric
-research harness static findings. The full quality gate is still blocked by
-separate cross-project local-inference research scripts referring to
-unpublished AI Platform, AI Agent and MCP runtime APIs, which are not
-declared Knowledge dependencies. No analysis-path exclusion or additional
-runtime dependency was introduced. See [K1 entry gate](K1-ENTRY-GATE.md).
+research harness static findings. On 2026-12-29, the [isolated consumer](../../tests/research/local-inference/README.md)
+resolved the 254 PHPStan diagnostics in the probe without suppressions,
+analysis-path changes or runtime dependencies. After setup the unmodified
+root analysis command passed locally on PHP 8.4.29. At `22f9785` the unit and
+conformance suites passed (25 tests, 111 assertions), and Infection detected
+154 of 162 mutants with no uncovered or excluded mutations. This scope does
+not establish full admission. See [K1 entry gate](K1-ENTRY-GATE.md).
 
 Before admitting the runtime, configure the component's Composer manifest, root
 tool configurations, committed lockfiles and actual DevKit scripts per §31.
