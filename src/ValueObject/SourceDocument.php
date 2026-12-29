@@ -9,8 +9,8 @@ use KaririCode\AI\Knowledge\Core\Name;
 /**
  * One revision of a document in the system that it comes from.
  *
- * The id is stable: it stays the same from revision to revision, and a withdrawal holds for it for ever. The reference
- * says where a person finds the original. The revision names one text: if the text changes, the revision has to change.
+ * The id is stable: it stays the same from revision to revision, and in the corpus where it was withdrawn it stays closed
+ * for ever. The reference says where a person finds the original. The revision names one text: if the text changes, the revision has to change.
  *
  * Preconditions: `of()` returns null unless the id and the revision have 1 to 128 characters and the reference 1 to 512,
  * all without control characters.

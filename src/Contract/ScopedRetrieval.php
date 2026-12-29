@@ -40,8 +40,8 @@ interface ScopedRetrieval
     /**
      * The nearest chunks, nearest first; equal distances in the order of the document id and the chunk id.
      *
-     * An empty list means that the whole corpus revision was compared and holds nothing. Everything else that has no hits
-     * is a refusal.
+     * An empty list means that the whole corpus revision was compared and holds nothing, or that the right was taken away
+     * while the search ran. Everything else that has no hits is a refusal.
      *
      * @return list<RetrievalHit>|RetrievalRefusal
      *

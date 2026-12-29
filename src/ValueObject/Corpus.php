@@ -9,9 +9,9 @@ use KaririCode\AI\Knowledge\Core\Name;
 /**
  * A named collection of documents of one tenant, in one embedding space.
  *
- * The tenant is not here: it comes from the person who asks. The revision separates two builds of the same corpus. A
- * revision has one embedding space, fixed by the first document that is stored in it, so a new model needs a new
- * revision or a new corpus.
+ * The tenant is not here: it comes from the person who asks. A revision has one embedding space, fixed by the first
+ * document that is stored in it. A document is in one revision at a time, and storing it in a new one takes it out of the
+ * old one, so a new model needs a new corpus.
  *
  * Preconditions: `of()` returns null unless the id and the revision have 1 to 128 characters without control characters.
  *

@@ -19,7 +19,8 @@ Milliseconds. The first two numbers are the medians of two runs with 27 calls ea
 
 - **A refusal is cheaper than a search, but it is not free.** The database counts chunks up to the limit before it computes any
   distance. In this measurement the limit was half of the corpus.
-- **Single calls took up to 2.7 times the median.** The limit in milliseconds has to leave room for that.
+- **Single searches took up to 2.7 times the median**, and single readings up to 3.7 times. The limit in milliseconds has to leave
+  room for that.
 
 ## Conditions
 

@@ -16,7 +16,8 @@ namespace KaririCode\AI\Knowledge\ValueObject;
  *
  * Side effects: none.
  *
- * Example: `$ingestion->ingest($corpus, $document, $chunks, replaces: $ingestion->published('invoices', 'invoice-42'));`
+ * Example: `$published = $ingestion->published('invoices', 'invoice-42');`, before the source is read. After that
+ * `$ingestion->ingest($corpus, $document, $chunks, replaces: $published);`
  *
  * References: KC-AI-012-R04; ADR-004.
  *

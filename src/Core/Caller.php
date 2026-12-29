@@ -9,8 +9,8 @@ use KaririCode\Contract\Security\Identity;
 /**
  * Who asks: the tenant and the actor of an authenticated identity.
  *
- * The only place that reads them. No public method takes a tenant, so a value from a request, a model or a document
- * cannot become one (KC-AI-012-R02).
+ * The only place that reads them. No public method that searches, reads or stores takes a tenant, so a value from a request, a
+ * model or a document cannot become one (KC-AI-012-R02).
  *
  * @internal
  */

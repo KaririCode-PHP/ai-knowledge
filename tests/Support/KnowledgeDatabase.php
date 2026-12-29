@@ -51,6 +51,10 @@ final readonly class KnowledgeDatabase
     {
         $host = getenv('KNOWLEDGE_PG_HOST');
         if (false === $host || '' === $host) {
+            if (false !== getenv('CI')) {
+                // PHPUnit does not count a class that is skipped as a whole, so --fail-on-skipped would not see it.
+                TestCase::fail('KNOWLEDGE_PG_HOST names no server, and in CI no test may be skipped.');
+            }
             TestCase::markTestSkipped('KNOWLEDGE_PG_HOST names no PostgreSQL server with pgvector.');
         }
         $password = (string) getenv('KNOWLEDGE_PG_PASSWORD');

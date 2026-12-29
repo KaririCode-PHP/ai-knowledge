@@ -1,7 +1,8 @@
 # Set up a corpus on PostgreSQL
 
 This guide starts with an empty database and ends with a passage, its origin and a citation. The SQL and the PHP of the
-steps 2 to 6 are run by [GuideTest](../../tests/Integration/Database/GuideTest.php) on a real server.
+steps 2 to 6 are run by [GuideTest](../../tests/Integration/Database/GuideTest.php) on a real server, except the connection of
+step 2 and the call of the model in step 4.
 
 - [Before you start](#before-you-start)
 - [1. Create the tables, the rules and the roles](#1-create-the-tables-the-rules-and-the-roles)
@@ -21,8 +22,11 @@ You need:
 - PHP 8.4 or later with `ext-pdo_pgsql`, and the two packages:
 
   ```bash
+  composer config repositories.kariricode-ai-knowledge vcs https://github.com/KaririCode-PHP/ai-knowledge
   composer require kariricode/ai-knowledge kariricode/database
   ```
+
+  The first line is needed for as long as the package is not listed on Packagist.
 
 - A database role that will own the tables. It must not be one that the application signs in with.
 - A model that turns a text into a vector. The library does not call it. You give it the answer.
@@ -38,8 +42,8 @@ Only a superuser can create the extension. On a managed server, switch it on in 
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
-Then run the file of the library as the role that will own the tables. It creates three roles the first time, so the owner needs
-`CREATEROLE` for this step.
+Then run the file of the library as the role that will own the tables. This role has to own the database, or to have `CREATE` on
+the schema `public`. The file creates three roles the first time, so the owner needs `CREATEROLE` for this step as well.
 
 ```bash
 psql --single-transaction --set ON_ERROR_STOP=1 \
@@ -57,7 +61,8 @@ There are four tables now, all with row-level security that also binds their own
 
 ## 2. Give each part of the application its own login
 
-A web process only reads. The job that fills the corpus only writes. The part that manages access does neither.
+A web process only reads. The job that fills the corpus only writes. The part that manages access does neither. Run this as the
+role of step 1. When another database of the server had created the three roles before, run it as a superuser.
 
 ```sql
 CREATE ROLE app_web   LOGIN PASSWORD 'replace-this-one';
@@ -71,6 +76,10 @@ GRANT kc_ai_knowledge_grantor TO app_admin WITH INHERIT FALSE, SET TRUE;
 
 `INHERIT FALSE` keeps the rights out of every other statement of the application. The library takes the role on with the tenant
 and the actor, for one transaction, and both end with it. A pooled connection therefore starts the next request without them.
+
+The three roles belong to the whole server. If it has other databases, let nobody but these logins connect to this one:
+`REVOKE CONNECT ON DATABASE app FROM PUBLIC` and `GRANT CONNECT ON DATABASE app TO app_web, app_index, app_admin`. Otherwise the
+login of another application that has one of the roles can open this database and name any tenant.
 
 Before each call the library asks the database whether the rules hold for this login. They do not hold for a superuser, for a
 role with `BYPASSRLS`, for the owner of a table, or for a login that may take on such a role. In all these cases the call fails
@@ -112,7 +121,8 @@ assert($grants->allow('invoices', 'ana', CorpusPermission::Read));
 ```
 
 The tenant is the one of the identity in `$context`, so nobody can grant anything in another tenant. The corpus does not have to
-exist yet. When a person loses the right in your application, call `revoke()` in the same place. The right ends when it returns.
+exist yet. When a person loses the right in your application, call `revoke()` in the same place. The right ends when it
+returns true. It returns false, and changes nothing, when nobody is signed in or a name cannot exist.
 
 ## 4. Store a document
 
@@ -160,8 +170,8 @@ assert($outcome === IngestionOutcome::Stored);
 ```
 
 - **The space** is the model, your name for its exact weights, and the number of dimensions. The first document fixes it for the
-  corpus revision. For a new model, fill a new corpus or a new revision of the corpus beside the old one, then point the
-  application to it.
+  corpus revision. For a new model, fill a corpus with a new id beside the old one, then point the application to it. A document
+  is in one revision of a corpus at a time: storing it in a new revision takes it out of the old one.
 - **The reference** leads a person to the original. **The revision** changes whenever the original does.
 - **A chunk** has an id that is unique in the document, its position, and 1 byte to 64 KiB of text.
 - `ingest()` holds a transaction open, so compute all vectors before the call. All chunks become visible together or not at all.
@@ -214,7 +224,8 @@ $citation = CitationJson::write(Citation::of($passages[0]));  // send it with th
 
 ## 6. Change or withdraw a document
 
-Login: `app_index`. A new revision names the one that it replaces, so a slow job cannot bring back an old text:
+Login: `app_index`. A new revision names the one that it replaces, so a slow job cannot bring back an old text. Ask `published()`
+before you read the source, because a job that asks later names a revision that it never saw:
 
 ```php
 // illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
@@ -237,7 +248,7 @@ assert($ingestion->ingest($corpus, $changed, [new EmbeddedChunk($text, $vector)]
 assert($ingestion->ingest($corpus, $invoice, [new EmbeddedChunk($body, $vector)], replaces: $visible) === IngestionOutcome::Conflict);
 
 assert($ingestion->withdraw('invoices', 'invoice-42') === IngestionOutcome::Withdrawn);
-// Its texts are deleted, and the id cannot be used again.
+// Its texts are deleted, and the id cannot be used again in this corpus. Withdraw it in every other one that holds it.
 assert($ingestion->ingest($corpus, $changed, [new EmbeddedChunk($text, $vector)]) === IngestionOutcome::Withdrawn);
 ```
 
@@ -246,8 +257,10 @@ An attempt that is repeated after a lost answer gives `Replayed` when the first 
 ## 7. Operate it
 
 - **Use the primary server.** `materialize()` locks rows, and a standby refuses that.
-- **Let nothing wait for long.** A call waits at most five seconds for a row that another transaction holds. Then it fails with the
+- **Let nothing wait for long.** A call waits at most five seconds for each lock that another transaction holds. Then it fails with the
   SQLSTATE `55P03`.
+- **Record what was refused.** Pass a function as `listener` to the three classes of this guide, and write the events with an
+  `obstacle` to your log. The caller does not learn whether a text is missing or not permitted; these events say it.
 - **Watch the time of a search.** It compares the question with every chunk of the corpus revision. The
   [measurement](../quality/EXACT-SEARCH.md) says what that costs.
 - **Back up as a superuser or with `BYPASSRLS`.** For any other role the rules hide rows, and `pg_dump` stops instead of leaving them out.
@@ -276,6 +289,6 @@ An exception means that the call could not be done:
 
 | Exception | Code | What to do |
 | --- | --- | --- |
-| `KnowledgeStorageException` | `AIK_5900` | Try again later. `$sqlState` tells an operator what happened. The message of the driver is left out, because it can quote a text |
-| `CorruptStorageException` | `AIK_5901` | Look at the stored row. Another program wrote into the tables |
+| `KnowledgeStorageException` | `AIK_5900` | With an SQLSTATE in `$sqlState`, try again later. With null the connection is lost, and the step may be done or not: repeat the same call on a new connection. The message of the driver is left out, because it can quote a text |
+| `CorruptStorageException` | `AIK_5901` | Look at the stored row: another program wrote into the tables. When every call fails, look at the connection: `PDO::ATTR_STRINGIFY_FETCHES` has to be off |
 | `UnusableConnectionException` | `AIK_5902` | Correct the set-up. The message says which rule is broken, `$missingRole` which role to grant |

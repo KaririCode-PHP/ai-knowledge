@@ -3,7 +3,7 @@
 [![CI](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
+[![Spec](https://img.shields.io/badge/Spec-4.11.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.1)
 
 Finds passages of your own documents that this person may read, and says where each one comes from.
 
@@ -52,11 +52,11 @@ the text is the one that was found.
 | You want to … | Use | See |
 | --- | --- | --- |
 | answer a question from your documents | a search, then the text of the nearest hits, given to your model as data | [Usage](#usage) |
-| keep the documents of each customer apart | the tenant of the signed-in person, which no method takes as an argument | [Who may read what](#who-may-read-what) |
+| keep the documents of each customer apart | the tenant of the signed-in person, which no search and no reading takes as an argument | [Who may read what](#who-may-read-what) |
 | open a corpus to some people only | a grant for one person and one corpus | [Who may read what](#who-may-read-what) |
 | keep a corpus up to date from a job | revisions that name the one they replace | [Filling a corpus](#filling-a-corpus) |
 | take a document out for good | a withdrawal: it deletes the text, and the id stays closed | [Filling a corpus](#filling-a-corpus) |
-| change the embedding model | a corpus, or a corpus revision, of its own beside the old one | [Filling a corpus](#filling-a-corpus) |
+| change the embedding model | a new corpus beside the old one | [Filling a corpus](#filling-a-corpus) |
 | show the source under an answer | a citation, and the reference to the original document | [What a citation says](#what-a-citation-says) |
 | find out later which text the model was given | the evidence record | [Usage](#usage) |
 
@@ -80,12 +80,12 @@ the answer before anybody relies on it. [kariricode/authenticator](https://githu
   row-level security policies of the database (`CorpusGrants`, `CorpusPermission`;
   [Who may read what](#who-may-read-what)).
 - **Exact search.** Every chunk is compared, so no near text is missed, and equal distances have one order. You set the
-  number of hits, of chunks and of milliseconds. A search that meets a limit says so and returns no hits
+  number of hits, of chunks and of milliseconds for a statement. A search that meets a limit says so and returns no hits
   (`ScopedRetrieval`, `PgVectorRetrieval`, `SearchBudget`, `RetrievalHit`, `RetrievalRefusal`;
   [ADR-001](docs/adr/ADR-001-exact-search-first.md)).
 - **Reading a passage.** The text, its origin, your id of the question and the time, handed out only after the second check
   (`ChunkReference`, `Evidence`, `MaterializationRefusal`).
-- **Records and citations.** Canonical JSON with a [schema](schemas). It is refused when anything in it was changed
+- **Records and citations.** Canonical JSON with a [schema](schemas). It is refused when anything in it but the time was changed
   (`EvidenceJson`, `Citation`, `CitationJson`; [What a citation says](#what-a-citation-says)).
 - **Refusals and failures.** A refusal is an answer that your code can branch on. An exception means that the database did
   not answer or is not set up as it should be ([Errors](#errors)).
@@ -187,6 +187,7 @@ use KaririCode\AI\Knowledge\ValueObject\{Corpus, EmbeddingSpace, EmbeddingVector
 $space = EmbeddingSpace::l2(model: 'bge-m3', revision: '2024-07', dimensions: 1024);
 $corpus = Corpus::of(id: 'invoices', revision: '2026-12', space: $space);
 $question = EmbeddingVector::fromJson($embed('Is invoice 42 paid?'), $space);
+assert($question instanceof EmbeddingVector);   // otherwise a VectorFailure says why
 
 $retrieval = new PgVectorRetrieval($connection, $context);
 $hits = $retrieval->search($corpus, $question, SearchBudget::of(hits: 5, rows: 20_000, milliseconds: 500));
@@ -209,16 +210,18 @@ instructions. If much time has passed when the answer is ready, ask for the pass
 
 ## Filling a corpus
 
-A job signs in with an identity of its own, reads what the corpus shows of a document, and stores the new revision in its
-place:
+A job signs in with an identity of its own. It asks first what the corpus shows of a document, then reads the source, and
+stores the new revision in the place of the one that it saw. A job that reads the source first can overwrite a newer text
+with the older one that it holds:
 
 ```php
 // illustrative: needs a PostgreSQL server and an embedding model
 $ingestion = new PgVectorIngestion($connection, $context);
 
 $published = $ingestion->published('invoices', 'invoice-42');
+$document = $readSource('invoice-42');   // your code, and only now
 if ($published?->sourceRevision !== $document->revision) {
-    $outcome = $ingestion->ingest($corpus, $document, $chunksWithVectors, replaces: $published);
+    $outcome = $ingestion->ingest($corpus, $document, $cutAndEmbed($document), replaces: $published);
 }
 ```
 
@@ -232,23 +235,50 @@ if ($published?->sourceRevision !== $document->revision) {
 | `IncompatibleSpace` | What it showed before. The vectors are of another model than those of the corpus |
 | `DuplicateChunk` | What it showed before. Two chunks have the same id or position |
 
-- The first document of a corpus revision fixes its embedding space. For a new model, fill a new corpus or a new revision
-  beside the old one, and then point the search to it.
-- `withdraw()` deletes the texts of a document at once and keeps its id, so that no job stores it again.
+- The first document of a corpus revision fixes its embedding space. For a new model, fill a corpus with a new id beside the
+  old one, and then point the search to it. A document is in one revision of a corpus at a time: storing it in a new
+  revision takes it out of the old one.
+- `withdraw()` deletes the texts of a document in this corpus at once and keeps its id, so that no job stores it there again.
+  Withdraw it in every corpus that holds it. Before you open a new corpus, repeat there what was withdrawn in the old one.
 - The library stores the chunks that you give it. Where to cut a text depends on the document, so your application decides.
 
 ## Who may read what
 
-The tenant is the claim `tenant_id` of the identity, and the actor is its subject. No method takes either of them, so a value
-that a request, a model or a document names cannot become one. Without an identity everything is refused.
+The tenant is the claim `tenant_id` of the identity, and the actor is its subject. No method that searches, reads or stores
+takes either of them, so a value that a request, a model or a document names cannot become one. Without an identity
+everything is refused.
 
 Inside the tenant, a grant opens one corpus to one actor. Your application decides who gets it, and writes it down with
-`CorpusGrants::allow()`. It ends when `CorpusGrants::revoke()` returns: a text that is being handed out at that moment is
-waited for, and no later one is handed out.
+`CorpusGrants::allow()`. It ends when `CorpusGrants::revoke()` returns true: a text that is being handed out at that
+moment is waited for, and no later one is handed out. It returns false, and changes nothing, when nobody is signed in or a
+name cannot exist.
 
 The database enforces the same rules a second time. The tables have row-level security, which also binds their owner. Each
 call is one transaction that takes on a role without rights of its own, for this tenant and this actor only. When the login
 of your application could step over the rules, the library refuses to work with it.
+
+Whoever asks for a text learns only that it is not available. You can learn the reason, from the function that you pass as
+`listener` to `PgVectorRetrieval`, `PgVectorIngestion` or `CorpusGrants`. It gets a `KnowledgeCallFinished` after every call,
+with names and no text:
+
+```php
+// illustrative: needs the PostgreSQL server of docs/how-to/postgresql.md
+use KaririCode\AI\Knowledge\Event\KnowledgeCallFinished;
+use KaririCode\AI\Knowledge\Integration\Database\PgVectorRetrieval;
+use KaririCode\AI\Knowledge\ValueObject\{Corpus, SearchBudget};
+
+$refused = [];   // in an application, its log
+$retrieval = new PgVectorRetrieval($connection, $context, listener: static function (object $event) use (&$refused): void {
+    if ($event instanceof KnowledgeCallFinished && $event->obstacle !== null) {
+        $refused[] = "{$event->operation->name} in {$event->corpusId} by {$event->actorId} of {$event->tenantId}: {$event->obstacle->name}";
+    }
+});
+
+$payroll = Corpus::of(id: 'payroll', revision: '2026-12', space: $space);
+$retrieval->search($payroll, $question, SearchBudget::of(hits: 5, rows: 20_000, milliseconds: 500));
+
+assert($refused === ['Search in payroll by ana of acme: NotPermitted']);
+```
 
 ## What a citation says
 
@@ -272,18 +302,22 @@ answer here:
 - **Euclidean distance only.** For a model whose vectors have the length 1, as many have, the order is the same as with
   cosine. There is no text search and no mix of both.
 - **No model, and no cutting of texts.** Nor does the library know whether a vector belongs to its text.
-- **One document for each call.** A job that builds a whole corpus is a loop of your own.
+- **One document for each call.** A job that builds a whole corpus is a loop of your own. There is no call that deletes a
+  corpus or everything of a tenant. A superuser or a role with `BYPASSRLS` does that with SQL; for the owner of the tables
+  the rules hide the rows, and nothing is deleted.
 - **A text can still mislead the model.** The library marks every record `untrusted`. It cannot tell an instruction from a
   fact.
-- **It writes no log.** Record the refusals that matter to you.
-- **A backup knows the texts that were withdrawn after it was made.** After a restore, withdraw them again before the
-  application is opened. The administrator of the database can read and change everything.
+- **It writes no log of its own.** It tells a function of yours how each call ended, also why it was refused. See
+  [Who may read what](#who-may-read-what).
+- **A backup knows the texts that were withdrawn and the rights that were taken away after it was made.** After a restore,
+  withdraw and revoke them again before the application is opened. The administrator of the database can read and change everything.
 
 ## Architecture
 
 | Folder | What is there |
 | --- | --- |
 | `src/ValueObject`, `src/Enum`, `src/Core` | Vectors, origin, evidence, citations and their records. They know no SQL and no framework |
+| `src/Event` | `KnowledgeCallFinished`: who asked for what, and how it ended |
 | `src/Contract` | `ScopedRetrieval`, for an application that wants another storage or a stand-in for its tests |
 | `src/Integration/Database` | The adapter for PostgreSQL. It is loaded only when you use it |
 | `src/Exception` | The three failures and their codes |
@@ -314,7 +348,7 @@ done:
 
 | Code | Exception | Family | When |
 | --- | --- | --- | --- |
-| `AIK_5900` | `KnowledgeStorageException` | Runtime | The database did not answer a statement. `$sqlState` says why, and a later call may succeed |
+| `AIK_5900` | `KnowledgeStorageException` | Runtime | The database did not answer a statement. `$sqlState` says why. When it is null, the connection is lost: repeat the call on a new one |
 | `AIK_5901` | `CorruptStorageException` | Runtime | A stored value is not one that the library writes |
 | `AIK_5902` | `UnusableConnectionException` | Configuration | The connection is not PostgreSQL, has an open transaction, lacks a role, or could step over the access rules |
 
@@ -324,7 +358,7 @@ The message never quotes an id, a text or a message of the driver.
 
 | Standard | |
 | --- | --- |
-| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.0 |
+| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.1 |
 | ARFA 1.3 | No level is declared yet |
 | OWASP ASVS 5.0 | No level is declared yet. [SECURITY.md](SECURITY.md) maps the controls to its requirements and to their tests |
 
@@ -360,8 +394,7 @@ composer security    # advisories, secrets and the tests of the refusals
   [the twelve fields of an origin](docs/adr/ADR-002-lineage-canonicalization.md),
   [storage and rounding](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md),
   [the adapter in the library](docs/adr/ADR-004-postgresql-adapter-in-the-library.md)
-- Measurements: [exact search](docs/quality/EXACT-SEARCH.md), [rounding to 32 bits](docs/quality/K1-QUANTIZATION-STUDY.md),
-  [canonical JSON of an origin](docs/quality/LINEAGE-CANONICALIZATION-STUDY.md)
+- [How long an exact search takes](docs/quality/EXACT-SEARCH.md)
 
 ## Security
 

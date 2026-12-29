@@ -8,7 +8,8 @@ namespace KaririCode\AI\Knowledge\Core;
  * One rule for every name that is stored, hashed and compared: ids, revisions, models, tenants and actors.
  *
  * A name is valid UTF-8 with 1 to `$max` characters and no control character. The database could not store a NUL, and
- * a line break in a name would let it pretend to be two in a log.
+ * a line break in a name would let it pretend to be two in a log. Other separators and marks of direction (U+2028, U+202E)
+ * are allowed, so escape a name before you show it or log it.
  *
  * @internal
  */

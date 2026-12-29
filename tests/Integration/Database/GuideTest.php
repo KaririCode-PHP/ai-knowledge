@@ -45,6 +45,10 @@ final class GuideTest extends TestCase
     #[\Override]
     protected function tearDown(): void
     {
+        if (!isset($this->database)) {
+            return;
+        }
+
         foreach ($this->logins as $login) {
             $this->database->owner->exec("DROP ROLE {$login}");
         }
@@ -68,7 +72,7 @@ final class GuideTest extends TestCase
     public function theFirstPageFindsWhatTheGuideStored(): void
     {
         $page = $this->steps('README.md');
-        self::assertCount(1, $page);
+        self::assertCount(2, $page);
 
         $this->follow([...\array_slice($this->steps(self::GUIDE), 0, 2), ...$page]);
     }

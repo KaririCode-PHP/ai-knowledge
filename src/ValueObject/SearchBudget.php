@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\AI\Knowledge\ValueObject;
 
 /**
- * What one search may cost: how many hits it returns, how many chunks it compares and how long the database may take.
+ * What one search may cost: how many hits it returns, how many chunks it compares and how long the database may take for
+ * a statement. For this search the time replaces the statement_timeout of the session, also a lower one.
  *
  * Every search compares the question with each chunk of the corpus revision, so the rows are the size of the corpus that
  * the application is ready to pay for. A corpus with more is not searched in part: the search is refused.

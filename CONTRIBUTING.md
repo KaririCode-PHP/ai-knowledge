@@ -22,7 +22,7 @@ export KNOWLEDGE_PG_HOST=127.0.0.1 KNOWLEDGE_PG_PASSWORD=owner
 
 Without `KNOWLEDGE_PG_HOST` they are skipped. In CI a skipped test is a failure.
 
-## Gates (KaririCode Specification 4.11.0 §29.1)
+## Gates (KaririCode Specification 4.11.1 §29.1)
 
 | Command | Passes when |
 |---|---|
@@ -36,6 +36,9 @@ Without `KNOWLEDGE_PG_HOST` they are skipped. In CI a skipped test is a failure.
 | `composer docs-check` | the documents pass the linter, their links and their examples work |
 | `composer check` | all of the above, in the order of CI |
 | `composer security` | valid manifest, no advisory in both locks, no secret in the tree, the refusals are green |
+
+Neither these commands nor the workflow run the coverage floors (`kcode test --coverage`, §19.5), the instruction counts
+(`kcode perf:cachegrind`, §13.4) and the other checks of §24.2 (`kcode security:scan`). They are run before a release.
 
 `python3 tests/validate_schemas.py` checks the schemas and the example records without PHP. It needs the packages of
 `tests/requirements.txt`.

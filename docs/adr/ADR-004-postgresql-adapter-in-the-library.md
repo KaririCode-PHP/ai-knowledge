@@ -43,7 +43,9 @@ an incomplete search returns.
    attempt to store it is refused, also when the withdrawal came first.
 8. **The order of a revocation and a read is the order of their locks.** Handing out a text locks the grant and the document
    until its transaction ends. A revocation or a withdrawal that committed before that is always seen. One that comes later waits,
-   and holds from then on.
+   and holds from then on. In front of these row locks stands a queue of advisory locks, one for each grant and each document,
+   because PostgreSQL lets new readers share a row while a writer waits for it: a stream of readings could hold a revocation
+   back without an end. In the queue, a reading that starts after the revocation waits behind it.
 9. **An incomplete search returns no hits.** It says which limit it met. The rows that a stopped scan happened to see have no
    order that means anything.
 10. **What is handed out is checked first.** The text must have the digest that its lineage names, and the lineage must have the
@@ -51,6 +53,9 @@ an incomplete search returns.
     version can raise either.
 11. **A failure of the database says its SQLSTATE and nothing else.** Other libraries of the ecosystem chain the exception of the
     driver. Here its message can quote an id, a vector or the text of a document, and a log would keep it.
+12. **The application learns why, the caller does not.** Each class takes an optional function that gets one event after each
+    call: the names, how it ended, the reason of a refusal and the time. An answer that told a missing text from a forbidden one
+    would tell a stranger what exists. A function that fails changes nothing, because the call has ended already.
 
 ## Consequences
 
@@ -76,7 +81,8 @@ an incomplete search returns.
   be wrong.
 - **Row-level security alone, or the predicates alone.** Rejected by ADR-003; the tests switch each of them off and look at the
   other.
-- **Advisory locks instead of row locks.** Rejected: a revocation written by hand would not take them.
+- **Advisory locks instead of row locks.** Rejected: a revocation written by hand would not take them. They stand in front of the
+  row locks and replace none.
 - **Hits of an incomplete search, marked as such.** Rejected: two identical searches could return different ones.
 - **The exception of the driver as the previous one**, as Specification §8.4 describes it for adapters. Rejected: whoever writes a
   chain of exceptions to a log would write texts that only some may read. The SQLSTATE tells the causes apart that an operator

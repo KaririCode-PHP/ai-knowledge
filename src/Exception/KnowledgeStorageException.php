@@ -7,9 +7,10 @@ namespace KaririCode\AI\Knowledge\Exception;
 use KaririCode\Exception\RuntimeException;
 
 /**
- * The database did not answer a statement. A later call may succeed.
+ * The database did not answer a statement.
  *
- * Nothing was changed. The message of the driver is not kept, not even as the previous exception, because it can quote
+ * With an SQLSTATE nothing was changed, and a later call may succeed. With null the connection is lost: open a new one, and
+ * repeat the same call there, because the step may be done or not. The message of the driver is not kept, not even as the previous exception, because it can quote
  * an id, a vector or a text of the corpus. `$sqlState` tells an operator what happened.
  *
  * Preconditions: none.

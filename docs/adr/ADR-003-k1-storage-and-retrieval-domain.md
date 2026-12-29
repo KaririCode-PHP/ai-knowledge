@@ -41,7 +41,7 @@ not guarantee a finite score. See the [entry study](https://github.com/KaririCod
    original decimal token. Require identical binary32 bits from the database.
    Direct source-decimal-to-binary32 rounding is not the contract: the two
    rounding paths may differ near a midpoint. See the
-   [transfer diagnostic](../quality/K1-QUANTIZATION-STUDY.md).
+   [transfer diagnostic](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/docs/quality/K1-QUANTIZATION-STUDY.md).
    At most 16,000 differences of magnitude
    2^55 have squared sum less than 2^124, below the binary32 maximum of
    approximately 2^128. This provides headroom for accumulation. The stored

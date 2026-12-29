@@ -36,8 +36,10 @@ It does not decide what is true, it does not call a model, and it does not split
   be stored.
 - **KC-AI-012-R02, access.** Tenant and actor MUST come from the authenticated context, never from an argument, a model or a
   document. Access MUST be checked before the search, and again immediately before a text is handed out. The tenant and the
-  corpus MUST limit every statement that reads or writes. The database MUST enforce the same limits on its own. A cache, where
-  there is one, MUST be separate for each tenant, access scope, corpus and revision.
+  corpus MUST limit every statement that reads or writes. The database MUST enforce the same limits on its own. A revocation MUST
+  come to its end: readings that start after it MUST NOT hold it back. The application MUST be able to record each refusal with
+  its reason, while the caller learns no more than that it was refused. A cache, where there is one, MUST be separate for each
+  tenant, access scope, corpus and revision.
 - **KC-AI-012-R03, embedding spaces.** Vectors of different spaces MUST NOT be compared or stored in one corpus revision. An
   unknown space MUST be refused before a distance is computed. The limits and the rounding of
   [ADR-003](../adr/ADR-003-k1-storage-and-retrieval-domain.md) apply. A distance is not a probability and does not show that a

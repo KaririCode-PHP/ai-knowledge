@@ -17,7 +17,7 @@ use KaririCode\Serializer\Core\CanonicalJson;
  * The record of an evidence, to store or to send beside its text.
  *
  * `write()` gives canonical JSON (schemas/evidence.json) without the text, with the time in UTC to the second. `read()`
- * takes nothing from a record on trust. It computes the digest, the hash and the id again from the text and from the
+ * takes nothing but the time from a record on trust. It computes the digest, the hash and the id again from the text and from the
  * fields, and refuses the record when one of them differs. A record is always marked `untrusted`.
  *
  * Preconditions: `read()` returns null unless the reader is signed in to the tenant of the record, and the record is the
