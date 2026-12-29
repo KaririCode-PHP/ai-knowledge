@@ -6,15 +6,16 @@
 [![Status](https://img.shields.io/badge/status-K1%20research%20draft-orange)](#limits)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.10.1%20target-blue)](https://github.com/KaririCode-PHP/specification/tree/365d2b1a5f37f0fce8b7a4ce09591a8107ae6b1e)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0%20target-blue)](https://github.com/KaririCode-PHP/specification/tree/21e853c481838ea8af80ad32eec144f4d2c2951b)
 
 Tenant-scoped retrieval, versioned provenance and explicit citation support for the KaririCode AI ecosystem.
 
-**Unreleased K1 research and package-preparation candidate.** The intended namespace is `KaririCode\AI\Knowledge`. The v0.3.0 design is under verification; the candidate has no Knowledge PHP runtime types, installed storage adapter, or released Composer package.
+**Unreleased K1 research and package-preparation candidate.** The intended namespace is `KaririCode\AI\Knowledge`. The v0.3.0 design is under verification; the candidate contains an internal vector storage primitive, but no public Knowledge retrieval API, installed storage adapter, or released Composer package.
 
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -40,7 +41,8 @@ The approved design targets the following capabilities; this is not an implement
 - Evidence and citation records distinguish structural provenance from independently verified support.
 
 The current branch contains the PSR-4 library manifest, locked dependencies,
-schemas, conformance checks, and executable research. The accepted K1 storage
+schemas, conformance checks, executable research and an internal bounded vector
+primitive. The accepted K1 storage
 and retrieval decision is [ADR-003](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md).
 Research has exercised real PostgreSQL and pgvector bit transfer and
 authorization boundaries with synthetic data; those experiments do not
@@ -49,11 +51,19 @@ instantiate a production Knowledge adapter. The opt-in
 also uses separate draft Platform, MCP and Agent sources, not a published
 Knowledge API.
 
+## Features
+
+- Internal K1 vector preparation: bounded strict JSON observation, two-stage
+  binary32 quantization, canonical storage text, and original-source digest.
+  See [the implementation evidence](docs/quality/K1-VECTOR-PRIMITIVE.md).
+- Research-only authorized exact retrieval and provenance: see the
+  [K1 entry gate](docs/quality/K1-ENTRY-GATE.md) for the remaining requirements.
+
 ## Requirements
 
 - PHP ^8.4 and Composer for the locked candidate and deterministic local
   dependency examples.
-- [KaririCode Specification 4.10.1](https://github.com/KaririCode-PHP/specification/tree/365d2b1a5f37f0fce8b7a4ce09591a8107ae6b1e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
+- [KaririCode Specification 4.11.0](https://github.com/KaririCode-PHP/specification/tree/21e853c481838ea8af80ad32eec144f4d2c2951b), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
 - [KaririCode Contract](https://github.com/KaririCode-PHP/contract) 2.17.2,
   [Exception](https://github.com/KaririCode-PHP/exception/releases/tag/v3.0.1) 3.0.1 and
   [Serializer](https://github.com/KaririCode-PHP/serializer/releases/tag/v5.0.0)
@@ -152,8 +162,8 @@ or production credentials.
 
 ## Limits
 
-- No Knowledge runtime types, storage adapter, vector index, ingestion or
-  RAG implementation exists in the candidate. Retrieval through the opt-in
+- No public Knowledge retrieval API, storage adapter, vector index, ingestion
+  or RAG implementation exists in the candidate. Retrieval through the opt-in
   research SQL is not a materialization API.
 - The research fixtures do not establish production concurrency safety,
   tenant authorization at the actual runtime boundary, retrieval recall,
@@ -188,7 +198,7 @@ mandatory dependencies on them.
 
 | Standard | Status |
 | --- | --- |
-| Specification 4.10.1 | Current target; previous 4.9.0 manifest declaration retained pending verification; runtime admission pending |
+| Specification 4.11.0 | Current target; previous 4.9.0 manifest declaration retained pending verification; runtime admission pending |
 | ARFA 1.3 | No level declared |
 | ASVS 5.0 | No level declared |
 | Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
@@ -198,7 +208,7 @@ mandatory dependencies on them.
 
 See the [admission plan](docs/quality/ADMISSION.md) and [K1 package entry
 record](docs/quality/K1-PACKAGE-ENTRY.md). The candidate CI pins signed DevKit
-1.14.0 with Specification 4.10.1; the signed [Specification 4.10.3](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
+1.14.0 with Specification 4.11.0; the signed [Specification 4.10.3](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
 is available for the forthcoming runtime review. The retained manifest
 declaration has not been promoted. Documentation and schema validation
 are not runtime certification.

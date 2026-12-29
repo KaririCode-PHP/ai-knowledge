@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Introduce an internal K1 vector preparation primitive with strict observed
+  numeric bounds, two-stage binary32 quantization and separate source digest.
+  No storage adapter or retrieval admission is established.
+
 - Require published Exception 3.0.1 and Serializer 5.0.0; resolve the AIK
   registry dependency without declaring K1 runtime admission.
 

@@ -10,9 +10,9 @@ no owner G6 policy, does not select a scanner or relax the existing gates.
 | Gate | Required runtime outcome | Current scope |
 | --- | --- | --- |
 | Documentation | Complete spec, coherent contracts, valid examples and links | Draft artifacts can be checked |
-| Quality | PHPUnit, coverage floors, PHPStan max, Psalm 1, PER-CS 3.0, complexity, conformance | NOT_RUN — no runtime PHP package yet |
-| Mutation | Domain MSI and covered MSI at least 80% | NOT_RUN — no runtime domain |
-| Performance | Algorithmic audit; measured lanes when required, reproducible benchmark | NOT_RUN — no runtime or performance claim |
+| Quality | PHPUnit, coverage floors, PHPStan max, Psalm 1, PER-CS 3.0, complexity, conformance | Partial — internal vector primitive; full PHPStan still FAIL on research dependencies |
+| Mutation | Domain MSI and covered MSI at least 80% | Partial — vector primitive mutation only; full K1 NOT_RUN |
+| Performance | Algorithmic audit; measured lanes when required, reproducible benchmark | Partial — algorithmic audit of vector primitive only |
 | Security | Official security scan and secret scan; applicable ASVS evidence | Runtime security NOT_RUN; document secret scan separately |
 | Architecture | ARFA level reviewer and behavioral evidence, fail-closed admission | NOT_RUN; level not declared |
 | Supply chain | Pinned tools/locks; verified PHAR; read-only CI; SHA-pinned actions; dependency audit, SBOM, admitted artifact provenance and signed tag | Draft CI verifies tool provenance and the package lock. Release admission remains NOT_RUN |
@@ -48,7 +48,7 @@ unpublished AI Platform, AI Agent and MCP runtime APIs, which are not
 declared Knowledge dependencies. No analysis-path exclusion or additional
 runtime dependency was introduced. See [K1 entry gate](K1-ENTRY-GATE.md).
 
-Prior to runtime code, configure the component's Composer manifest, root
+Before admitting the runtime, configure the component's Composer manifest, root
 tool configurations, committed lockfiles and actual DevKit scripts per §31.
 For release, record individual check commands, budgets, measured values and
 raw evidence in `docs/quality/QD-V490-COMPLIANCE.md`, including manual G2/G3
