@@ -31,8 +31,8 @@ an incomplete search returns.
    write. An application keeps its own policy in front of the adapter and turns its result into these rows.
 4. **One transaction, one role.** Each call opens its own transaction, takes on a role that owns nothing and does not bypass
    row-level security (`SET LOCAL ROLE`), and sets the tenant and the actor for that transaction only. A call inside an open
-   transaction of the application is refused. So is a database in which the role could bypass the policies, or in which they are
-   switched off.
+   transaction of the application is refused. So is a login that is above the policies or may take on a role that is, and a
+   database in which they are switched off.
 5. **A corpus revision has one embedding space.** The first document that is stored fixes the model, its revision and the number of
    dimensions. A search or a document in another space is refused before a distance is computed. A new embedding model is
    therefore a new corpus revision or a new corpus, never a mixture.
@@ -49,6 +49,8 @@ an incomplete search returns.
 10. **What is handed out is checked first.** The text must have the digest that its lineage names, and the lineage must have the
     provenance hash that the hit names. The evidence is marked `untrusted`, and a citation of it is `unverified`: nothing in this
     version can raise either.
+11. **A failure of the database says its SQLSTATE and nothing else.** Other libraries of the ecosystem chain the exception of the
+    driver. Here its message can quote an id, a vector or the text of a document, and a log would keep it.
 
 ## Consequences
 
@@ -76,6 +78,9 @@ an incomplete search returns.
   other.
 - **Advisory locks instead of row locks.** Rejected: a revocation written by hand would not take them.
 - **Hits of an incomplete search, marked as such.** Rejected: two identical searches could return different ones.
+- **The exception of the driver as the previous one**, as Specification §8.4 describes it for adapters. Rejected: whoever writes a
+  chain of exceptions to a log would write texts that only some may read. The SQLSTATE tells the causes apart that an operator
+  can act on.
 - **Old revisions kept for evidence.** Rejected for now: texts that nobody may read any more would stay in the database, and
   deleting one would mean finding all its revisions.
 
