@@ -8,7 +8,7 @@ use KaririCode\AI\Knowledge\Tests\Support\SourceTree;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-/** The specification KC-AI-012, tests/traceability.csv and the tests say the same. */
+/** The specification KC-AI-012, tests/traceability.csv, the security policy and the tests say the same. */
 final class TraceabilityTest extends TestCase
 {
     private const string SPECIFICATION = 'docs/spec/KC-AI-012.md';
@@ -37,6 +37,26 @@ final class TraceabilityTest extends TestCase
                 [$file, $method] = explode('::', $proof);
                 self::assertStringContainsString("    public function {$method}(", SourceTree::read($file), $oracle);
             }
+        }
+    }
+
+    #[Test]
+    public function everyTestThatTheSecurityPolicyNamesExists(): void
+    {
+        preg_match_all('/`([A-Z][A-Za-z]+Test)(?:::([a-zA-Z]+))?`/', SourceTree::read('SECURITY.md'), $named, \PREG_SET_ORDER);
+        self::assertNotSame([], $named);
+        $classes = [];
+        foreach (SourceTree::files('tests') as $file => $code) {
+            $classes[basename($file, '.php')] = $code;
+        }
+
+        foreach ($named as $proof) {
+            self::assertArrayHasKey($proof[1], $classes);
+            self::assertStringContainsString(
+                isset($proof[2]) ? "    public function {$proof[2]}(" : "class {$proof[1]} ",
+                $classes[$proof[1]],
+                $proof[0],
+            );
         }
     }
 
