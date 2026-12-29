@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Run all configured PHPUnit suites in CI and exercise EmbeddingVector
+  against the pinned 2,004-row transfer digest and the C decimal reader.
+
 - Introduce an internal K1 vector preparation primitive with strict observed
   numeric bounds, two-stage binary32 quantization and separate source digest.
   No storage adapter or retrieval admission is established.

@@ -56,7 +56,7 @@ jobs:
           kcode --no-docker secret:scan
           kcode --no-docker docs:examples:run --json
           kcode --no-docker security
-          kcode --no-docker run phpunit --testsuite=conformance
+          kcode --no-docker run phpunit
       - name: Validate draft fixtures (not runtime admission)
         run: |
           python3 -m venv "$RUNNER_TEMP/schema-venv"
@@ -72,5 +72,6 @@ jobs:
           python3 generate-k1-transfer.py "$RUNNER_TEMP/k1-input"
           php k1-quantization.php "$GITHUB_WORKSPACE/vendor/autoload.php" < "$RUNNER_TEMP/k1-input" > "$RUNNER_TEMP/k1-output"
           test "$(wc -l < "$RUNNER_TEMP/k1-output")" -eq 2004
+          echo "8aee5895e1241fdfa763a3b5552307eb280b2f606e23b97909d9b8b272cb1d49  $RUNNER_TEMP/k1-output" | sha256sum -c -
           cc -std=c11 -Wall -Wextra -Werror k1-transfer.c -o "$RUNNER_TEMP/k1-transfer"
           "$RUNNER_TEMP/k1-transfer" < "$RUNNER_TEMP/k1-output"

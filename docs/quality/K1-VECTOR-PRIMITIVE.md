@@ -52,3 +52,19 @@ Implement compatible embedding-space identity and lineage with canonical
 provenance. Review the isolated Database/Authorization/Tenancy consumer
 boundary before implementing exact storage and retrieval; test actual database
 bits, scope, revocation, tombstones and incomplete outcomes.
+
+## Transfer review — 2026-12-29
+
+On parent `52e1245`, the workflow ran only conformance tests and the transfer
+script implemented its own quantizer. A regression in EmbeddingVector could
+therefore leave both checks green. The workflow now runs all configured suites.
+Each generated token passes through EmbeddingVector, including storageJson().
+CI checks the pre-existing [study digest](K1-QUANTIZATION-STUDY.md) before
+testing decimal round trips with C. Comparing only the emitted coordinates
+and their own text would miss a consistent change to both.
+
+Local PHP 8.4.29 reproduced the prior 2,004 rows byte for byte. PostgreSQL
+17.12 with pgvector 1.0.0 in a disposable single-user cluster reported zero
+bit mismatches, direct/staged midpoint patterns 3f800001/3f800000 and one
+mismatch after changing one expectation. This measures numeric transfer
+only. Neither database isolation nor authorization follows from this run.
