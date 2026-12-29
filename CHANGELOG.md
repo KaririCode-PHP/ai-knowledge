@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Bind internal chunk lineage to source bytes, authenticated tenant and
+  configured L2 space using the Serializer observed reader and canonical JSON.
+
 - Run all configured PHPUnit suites in CI and exercise EmbeddingVector
   against the pinned 2,004-row transfer digest and the C decimal reader.
 

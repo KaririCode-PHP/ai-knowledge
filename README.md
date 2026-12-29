@@ -10,7 +10,7 @@
 
 Tenant-scoped retrieval, versioned provenance and explicit citation support for the KaririCode AI ecosystem.
 
-**Unreleased K1 research and package-preparation candidate.** The intended namespace is `KaririCode\AI\Knowledge`. The v0.3.0 design is under verification; the candidate contains an internal vector storage primitive, but no public Knowledge retrieval API, installed storage adapter, or released Composer package.
+**Unreleased K1 research and package-preparation candidate.** The intended namespace is `KaririCode\AI\Knowledge`. The v0.3.0 design is under verification; the candidate contains internal vector and lineage primitives, but no public Knowledge retrieval API, installed storage adapter, or released Composer package.
 
 ## Contents
 
@@ -41,8 +41,7 @@ The approved design targets the following capabilities; this is not an implement
 - Evidence and citation records distinguish structural provenance from independently verified support.
 
 The current branch contains the PSR-4 library manifest, locked dependencies,
-schemas, conformance checks, executable research and an internal bounded vector
-primitive. The accepted K1 storage
+schemas, conformance checks, executable research and internal K1 primitives. The accepted K1 storage
 and retrieval decision is [ADR-003](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md).
 Research has exercised real PostgreSQL and pgvector bit transfer and
 authorization boundaries with synthetic data; those experiments do not
@@ -56,7 +55,13 @@ Knowledge API.
 - Internal K1 vector preparation: bounded strict JSON observation, two-stage
   binary32 quantization, canonical storage text, and original-source digest.
   See [the implementation evidence](docs/quality/K1-VECTOR-PRIMITIVE.md).
-- Research-only authorized exact retrieval and provenance: see the
+- Internal lineage checks bind the authenticated tenant, configured L2 space
+  and actual source bytes to the twelve ADR-002 fields. The input to
+  `ChunkLineage::verify` is a flat JSON object with those fields and
+  `provenance_hash` (32 KiB maximum). A mismatch returns null. Pass original
+  numeric tokens. Re-encoding decoded numbers could hide a fractional index.
+  The hash does not prove authorization, source authenticity or factual support.
+- Research-only authorized exact retrieval: see the
   [K1 entry gate](docs/quality/K1-ENTRY-GATE.md) for the remaining requirements.
 
 ## Requirements

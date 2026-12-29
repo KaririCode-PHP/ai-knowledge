@@ -18,7 +18,7 @@ use KaririCode\Serializer\ValueObject\ObservedJson;
  */
 final readonly class EmbeddingVector
 {
-    private const int MAX_DIMENSIONS = 16_000;
+    public const int MAX_DIMENSIONS = 16_000;
     private const int COORDINATE_BOUND = 18_014_398_509_481_984;
 
     /** @param list<float> $coordinates */
