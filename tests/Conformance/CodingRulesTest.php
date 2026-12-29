@@ -17,6 +17,9 @@ final class CodingRulesTest extends TestCase
     /** The values of a variadic parameter have no names. */
     private const array VARIADIC = ['areValid'];
 
+    /** The methods that take SQL as their first argument: two of the connection, and two private ones that pass it on. */
+    private const array TAKES_SQL = ['executeQuery', 'executeStatement', 'one', 'change'];
+
     #[Test]
     public function everyClassIsFinalAndImmutable(): void
     {
@@ -85,6 +88,32 @@ final class CodingRulesTest extends TestCase
             );
             self::assertSame([], $kept, $file);
         }
+    }
+
+    /** §24: a constant holds no variable, so no value can become a part of a statement. */
+    #[Test]
+    public function everyStatementIsAConstant(): void
+    {
+        $statements = 0;
+
+        foreach (SourceTree::files('src/Integration/Database') as $file => $code) {
+            foreach ((new NodeFinder())->findInstanceOf($this->statements($code), Node\Stmt\ClassMethod::class) as $method) {
+                foreach ((new NodeFinder())->findInstanceOf($method, Node\Expr\MethodCall::class) as $call) {
+                    if (!$call->name instanceof Node\Identifier || !\in_array($call->name->toString(), self::TAKES_SQL, true)) {
+                        continue;
+                    }
+                    $sql = $call->getArgs()[0]->value;
+                    // The callers of a method that passes its statement on are checked here too.
+                    $isPassedOn = \in_array($method->name->toString(), self::TAKES_SQL, true)
+                        && $sql instanceof Node\Expr\Variable && $method->params[0]->var instanceof Node\Expr\Variable
+                        && $sql->name === $method->params[0]->var->name;
+                    self::assertTrue($sql instanceof Node\Expr\ClassConstFetch || $isPassedOn, "{$file}:{$call->getStartLine()}");
+                    ++$statements;
+                }
+            }
+        }
+
+        self::assertGreaterThan(20, $statements, 'the statements were found');
     }
 
     #[Test]
