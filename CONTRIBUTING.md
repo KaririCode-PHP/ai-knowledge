@@ -38,8 +38,17 @@ Without `KNOWLEDGE_PG_HOST` they are skipped. In CI a skipped test is a failure.
 | `kcode --no-docker spec:check` | the package fits the specification: its manifest, its configuration and its documents |
 | `composer security` | valid manifest, no advisory in both locks, no secret in the tree, the refusals are green |
 
-Neither these commands nor the workflow run the coverage floors (`kcode test --coverage`, §19.5), the instruction counts
-(`kcode perf:cachegrind`, §13.4) and the other checks of §24.2 (`kcode security:scan`). They are run before a release.
+The workflow does not run these. They are run before a release:
+
+| Command | Passes when |
+|---|---|
+| `kcode test --coverage` | the tests reach at least 90% of the lines of the domain, and at least 80% of all in `src` (§19.5) |
+| `composer perf-cachegrind` | what the library does in PHP for a question takes at most 1% more instructions than `tools/quality/devkit-instructions.json` says (§13.4). It needs Valgrind |
+| `kcode security:scan` | the other checks of §24.2 have no finding |
+
+The numbers of instructions belong to one build of PHP 8.4.29, the one from `shivammathur/php-ubuntu` that CI installs too.
+With another version the result is "undecided", and another build of the same version needs another number of instructions
+for the same work. Take new numbers with that build only.
 
 `python3 tests/validate_schemas.py` checks the schemas and the example records without PHP. It needs the packages of
 `tests/requirements.txt`.

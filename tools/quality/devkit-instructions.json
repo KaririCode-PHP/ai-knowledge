@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.29",
+    "lanes": {
+        "question/jit": {
+            "instructions": 45979206,
+            "ratio": null
+        },
+        "question/opcache": {
+            "instructions": 60389013,
+            "ratio": null
+        }
+    }
+}
