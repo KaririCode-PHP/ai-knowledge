@@ -4,7 +4,7 @@ Quality record of version 0.1.0 against KaririCode Specification 4.12.0 (§29.4)
 The gates ran on 2026-12-30 on revision [`58ff0e328`](https://github.com/KaririCode-PHP/ai-knowledge/commit/58ff0e328c4f6746a54698c76a0fd294cdc510ab),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
-The next commit adds these results and the day of the release, and changes nothing else.
+The commits after it add these results, the day of the release and one word in the README, and change nothing else.
 
 - **Status: PASS** (G1, G4 and G5)
 
@@ -54,7 +54,9 @@ such agent had reviewed the library in depth before.
 | G4: the declared levels have evidence | Accepted | README, SECURITY.md, composer.json and KC-AI-012 declare ARFA 1.3 level 1 and ASVS 5.0 level 2, and the levels in the map equal the text of the standard for all 253 requirements of levels 1 and 2. For V8.3.2, V8.4.1, V13.2.2, V14.2.7, V15.2.2, V15.4.2, V16.3.2 and V16.5.3, 24 controls were taken out one at a time, and the tests that the map names noticed each of them. The server gives the three roles exactly the rights of knowledge.sql and refused all 46 other statements that were tried. |
 
 The decision covers the commits after that revision as well: they add three corrections of ADR-005 and one
-test, all in the reviewer's own words, this record and the day of the release, and change nothing else.
+test, all in the reviewer's own words, this record and the day of the release. One word came later, from the review of
+`kariricode/ai-platform`: the README asks for a 64-bit PHP, because the library counts nanoseconds in an integer. Nothing else
+changed.
 
 The review before this one had asked for 13 corrections. They are made, and one of them waits for the maintainer:
 [ADR-005](../adr/ADR-005-no-stable-type-yet.md), which says that no type is stable yet, is still a proposal. The README makes

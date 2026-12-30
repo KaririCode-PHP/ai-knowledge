@@ -95,7 +95,7 @@ the answer before anybody relies on it. [kariricode/authenticator](https://githu
 
 | Requirement | Needed for |
 | --- | --- |
-| PHP ^8.4 | everything |
+| PHP ^8.4 (64-bit) | everything |
 | `kariricode/contract` ^2.17.2 or ^3.0, `kariricode/exception` ^3.0.1, `kariricode/serializer` ^5.0 | everything (installed automatically) |
 | `kariricode/database` ^5.2 and `ext-pdo_pgsql` | storing, searching, reading and grants |
 | PostgreSQL 17 with pgvector 1.0.0 | the same |
