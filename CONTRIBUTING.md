@@ -22,7 +22,7 @@ export KNOWLEDGE_PG_HOST=127.0.0.1 KNOWLEDGE_PG_PASSWORD=owner
 
 Without `KNOWLEDGE_PG_HOST` they are skipped. In CI a skipped test is a failure.
 
-## Gates (KaririCode Specification 4.11.1 §29.1)
+## Gates (KaririCode Specification 4.12.0 §29.1)
 
 | Command | Passes when |
 |---|---|
@@ -35,6 +35,7 @@ Without `KNOWLEDGE_PG_HOST` they are skipped. In CI a skipped test is a failure.
 | `composer mutation` | at least 80% of the mutants are found, of all and of those that are covered |
 | `composer docs-check` | the documents pass the linter, their links and their examples work |
 | `composer check` | all of the above, in the order of CI |
+| `kcode --no-docker spec:check` | the package fits the specification: its manifest, its configuration and its documents |
 | `composer security` | valid manifest, no advisory in both locks, no secret in the tree, the refusals are green |
 
 Neither these commands nor the workflow run the coverage floors (`kcode test --coverage`, §19.5), the instruction counts

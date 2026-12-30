@@ -1,7 +1,8 @@
 # Security Policy: kariricode/ai-knowledge
 
-Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target level 2, with three requirements of level 3
-that decide who may still read a text (V8.3.2, V14.2.7, V15.4.2). KaririCode Specification V4.11.1 §12, §20–§24 and §32.
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, level 2 (`extra.kariricode.asvs` in
+`composer.json`), with three requirements of level 3 that decide who may still read a text (V8.3.2, V14.2.7, V15.4.2).
+KaririCode Specification V4.12.0 §12, §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -35,6 +36,9 @@ They are targets, not guarantees. Specification §24.6 applies as well: a report
 within 14, in private, and disclosure is coordinated. A stricter deadline of another policy comes first. An exception records
 its reason, the mitigation, an owner and an expiry date.
 
+Without a vulnerability, a runtime dependency and a tool that builds a release are updated with the next release, at the latest
+after 180 days.
+
 ## Supported Versions
 
 | Version | Status |
@@ -67,13 +71,13 @@ reference ─► materialize() ────────────────�
 |---|---|---|---|
 | Texts of another tenant | The tenant comes from the claim `tenant_id` of the identity, and no method that searches, reads or stores takes one. Every statement names the tenant, and the row policies of the database ask for it again. They bind the owner of the tables too | Verify the token before the identity enters the context. The claim is as true as its issuer | V8.4.1, V8.3.1 |
 | A person without a right, or with a guessed reference | A search, a reading and a storing each ask for the grant by name. A reference gives no right. Whether a text is missing or not permitted is not said | Decide who gets a grant, and check that person before you call `CorpusGrants` | V8.2.1, V8.2.2 |
-| A right that was taken away, or a document withdrawn, after the search | Reading a text checks the grant and the document again and locks both. A revocation or a withdrawal came before and is seen, or waits until the text was read. Readings that start after it wait behind it, so they cannot hold it back | A text that you already hold stays readable. Ask for it again before you show an answer that took long. Repeat a revocation that failed, because the right may still be there | V8.3.2, V15.4.2 |
+| A right that was taken away, or a document withdrawn, after the search | Reading a text checks the grant and the document again and locks both. A revocation or a withdrawal came before and is seen, or waits until the text was read. Readings that start after it wait behind it, so they cannot hold it back. A process that stands still for ten seconds in the middle of a call loses its session, and a revocation waits for a minute | A text that you already hold stays readable. Ask for it again before you show an answer that took long. Repeat a revocation that failed, because the right may still be there | V8.3.2, V15.4.2 |
 | A pooled connection that keeps the tenant of the last request | Role, tenant and actor are set for one transaction and end with it. A call inside an open transaction is refused | Nothing | V8.4.1 |
 | A database login that can step over the policies | Before every call the library asks whether the login is a superuser, has `BYPASSRLS`, owns the tables or may take on such a role, and whether the policies are on. Otherwise it refuses to work. Reading, writing and granting are three roles | Give each login only the role that it needs. A web server needs to read. The roles belong to the whole server, so let only these logins connect to the database | V13.2.2 |
 | SQL injection | Every statement is a constant, and every value is a bound parameter | Nothing | V1.2.4 |
 | A text that should be gone comes back | A withdrawal deletes the texts and keeps the id closed. A new revision deletes the old one in the same transaction. A late job that asked `published()` before it read the source gets a conflict | Withdraw a document in every corpus that holds it when its source is deleted. After a restore from a backup, repeat the withdrawals and the revocations since then before you open the application | V14.2.7 |
 | A text or a record that somebody changed | The digest of the text and the hash over its origin are computed again before a text, a record or a citation is accepted. A record is read in its own tenant only | The hashes are no signature. Whoever can write to the table can compute them again, and the administrator of the database can do everything | V1.2.3, V2.2.3, V11.2.1, V11.4.1, V11.4.3, V15.3.5 |
-| A search that takes too much | Every search has a limit of chunks and of milliseconds, without a default. A corpus above the limit is not searched, and a search that met a limit returns no hits. A statement waits five seconds for a lock | The number of searches at the same time. The [measurement](docs/quality/EXACT-SEARCH.md) says what one costs | V15.1.3, V15.2.2 |
+| A search that takes too much | Every search has a limit of chunks and of milliseconds, without a default. A corpus above the limit is not searched, and a search that met a limit returns no hits. A statement waits five seconds for a lock, and the change of a right a minute | The number of searches at the same time. The [measurement](docs/quality/EXACT-SEARCH.md) says what one costs | V15.1.3, V15.2.2 |
 | Vectors of two models in one corpus | The space is a part of the corpus revision, and another one is refused. Dimensions, numbers and distances have bounds, and the database has to return the bits that it was sent | Change the name of the revision when the model changes behind the same name | V1.4.2, V2.2.1, V2.2.3 |
 | Inner details in a failure | The messages are fixed. What varies is a code, an SQLSTATE or the name of a role. The message of the driver is left out, because it can quote a text | Show your users a message of your own | V16.5.1, V16.2.5 |
 | A step that ends half done | One transaction holds each step, so it is done completely or not at all. A failure is an exception and never an empty result | When the connection breaks after the COMMIT was sent, the step is done although the call failed. Repeat the same call on a new connection | V2.3.3, V16.5.2, V16.5.3 |
@@ -103,7 +107,7 @@ The controls above map to these tests. A conformance test checks that each of th
 | V2.3.3, V16.5.2, V16.5.3 | Whole steps or none | `GuardTest::aFailureOfTheDatabaseSaysItsCodeAndNothingElse`, `IngestionTest::anAttemptThatReplacesAnotherRevisionThanTheVisibleOneChangesNothing`, `ConcurrencyTest::theSecondOfTwoJobsWithNewRevisionsIsTooLate`, `ConcurrencyTest::twoJobsThatStoreDifferentTextsDoNot`, `ConcurrencyTest::aWithdrawalWinsAgainstAJobThatStoresTheDocumentAtTheSameTime`, `ConcurrencyTest::aLockThatNobodyGivesBackIsAFailure` |
 | V8.2.1, V8.2.2 | The grant, by name | `RetrievalTest::whoeverMayNotReadTheCorpusIsRefused`, `ConcurrencyTest::aStrangerDoesNotWaitForADocument`, `PredicatesTest::whoeverHasNoGrantIsRefused`, `MaterializationTest::aReferenceIsNoRight`, `MaterializationTest::aReferenceThatNoSearchReturnedGivesNothing`, `IngestionTest::whoeverMayNotWriteToTheCorpusChangesNothing` |
 | V8.3.1 | The tenant and the actor come from the context | `ApiSurfaceTest::nobodyTellsTheStorageWhoIsAsking`, `CallerTest::withoutBothThereIsNoCaller`, `RetrievalTest::theContextIsAskedInEveryCall` |
-| V8.3.2, V15.4.2 | A right that ends | `ConcurrencyTest::aChangeThatCameFirstIsSeen`, `ConcurrencyTest::aChangeThatComesLaterWaitsUntilTheTextWasRead`, `ConcurrencyTest::aReadingThatComesLaterWaitsBehindAChange`, `ConcurrencyTest::theChangesOfTheLibraryWaitForTheReadingsBeforeThem`, `ConcurrencyTest::aJobThatComesLaterWaitsBehindARevocation`, `ConcurrencyTest::aReadingHoldsBackNothingButTheEndOfItsRight`, `ConcurrencyTest::aRevocationOfTheLibraryWaitsForAReader`, `ConcurrencyTest::aWithdrawalOfTheLibraryWaitsForAReader`, `MaterializationTest::theAccessIsCheckedAgain`, `RetrievalTest::aRightThatWasTakenAwayIsGone` |
+| V8.3.2, V15.4.2 | A right that ends | `ConcurrencyTest::aChangeThatCameFirstIsSeen`, `ConcurrencyTest::aChangeThatComesLaterWaitsUntilTheTextWasRead`, `ConcurrencyTest::aReadingThatComesLaterWaitsBehindAChange`, `ConcurrencyTest::theChangesOfTheLibraryWaitForTheReadingsBeforeThem`, `ConcurrencyTest::aJobThatComesLaterWaitsBehindARevocation`, `ConcurrencyTest::aReadingHoldsBackNothingButTheEndOfItsRight`, `ConcurrencyTest::aRevocationOfTheLibraryWaitsForAReader`, `ConcurrencyTest::aReadingThatHangsDoesNotHoldBackTheEndOfItsRight`, `ConcurrencyTest::aWithdrawalOfTheLibraryWaitsForAReader`, `MaterializationTest::theAccessIsCheckedAgain`, `RetrievalTest::aRightThatWasTakenAwayIsGone` |
 | V8.4.1 | One tenant, twice | `PredicatesTest::aSearchStaysInItsTenantAndCorpus`, `PredicatesTest::aChangeStaysInItsTenant`, `RowSecurityTest::aStatementWithoutAConditionSeesTheRowsOfItsCallerOnly`, `RowSecurityTest::noRowOfAnotherScopeIsChanged`, `RowSecurityTest::thePoliciesBindTheOwnerOfTheTablesToo`, and `ConnectionReuseTest` for a pooled connection |
 | V11.2.1, V11.2.3, V11.4.1, V11.4.3 | SHA-256 of PHP, with 128 bits against collisions | `ChunkTest::theDigestCoversTheBytesOfTheText`, `EvidenceJsonTest::theRecordIsTheOneThatAnotherProgramComputes` |
 | V13.2.2 | Logins and roles | `GuardTest::aSuperuserIsRefused`, `GuardTest::aLoginThatCouldGetAroundTheRulesIsRefused`, `GuardTest::aLoginWithoutTheRoleIsToldWhichOneIsMissing`, `GuardTest::aTableWithoutItsRulesIsRefused`, `GuardTest::anOpenTransactionIsRefused`, `RowSecurityTest::theDatabaseRefusesEveryOtherStatement`, `GrantsTest::nobodyChangesARight` |
@@ -155,7 +159,7 @@ both.
 - The tools are pinned in `devkit.php`. CI installs the kcode release that `.github/workflows/ci.yml` names, after it checked
   the signature of its tag, its SHA-256 and its attestation. Every action is pinned by its full commit SHA, and the test
   database by the digest of its image. Pull requests get a dependency review.
-- Release tags are signed by the maintainer (Specification V4.11.1 §32).
+- Release tags are signed by the maintainer (Specification V4.12.0 §32).
 
 ## Hardening checklist for applications
 

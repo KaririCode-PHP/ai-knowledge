@@ -37,7 +37,7 @@ It does not decide what is true, it does not call a model, and it does not split
 - **KC-AI-012-R02, access.** Tenant and actor MUST come from the authenticated context, never from an argument, a model or a
   document. Access MUST be checked before the search, and again immediately before a text is handed out. The tenant and the
   corpus MUST limit every statement that reads or writes. The database MUST enforce the same limits on its own. A revocation MUST
-  come to its end: readings that start after it MUST NOT hold it back. The application MUST be able to record each refusal with
+  come to its end: readings that start after it, and a process that stands still, MUST NOT hold it back. The application MUST be able to record each refusal with
   its reason, while the caller learns no more than that it was refused, neither from the answer nor from its time. A cache, where
   there is one, MUST be separate for each tenant, access scope, corpus and revision.
 - **KC-AI-012-R03, embedding spaces.** Vectors of different spaces MUST NOT be compared or stored in one corpus revision. An
@@ -103,7 +103,7 @@ every test named there exists.
 
 ## ARFA 1.3
 
-This is what the library does for each principle at level 1. The level itself is declared in `composer.json`, when the maintainer decides it.
+This is what the library does for each principle at level 1, the level that `composer.json` declares.
 
 | Principle | Where it is |
 | --- | --- |

@@ -3,7 +3,7 @@
 [![CI](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/ai-knowledge/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Spec](https://img.shields.io/badge/Spec-4.11.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.1)
+[![Spec](https://img.shields.io/badge/Spec-4.12.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.12.0)
 
 Finds passages of your own documents that this person may read, and says where each one comes from.
 
@@ -95,7 +95,7 @@ the answer before anybody relies on it. [kariricode/authenticator](https://githu
 | Requirement | Needed for |
 | --- | --- |
 | PHP ^8.4 | everything |
-| `kariricode/contract` ^2.17.2, `kariricode/exception` ^3.0.1, `kariricode/serializer` ^5.0 | everything (installed automatically) |
+| `kariricode/contract` ^2.17.2 or ^3.0, `kariricode/exception` ^3.0.1, `kariricode/serializer` ^5.0 | everything (installed automatically) |
 | `kariricode/database` ^5.2 and `ext-pdo_pgsql` | storing, searching, reading and grants |
 | PostgreSQL 17 with pgvector 1.0.0 | the same |
 | a `ContextStorage` of `kariricode/contract` that holds the `Identity` of the signed-in person | the same; KaririCode Framework has one, and a small class of your own will do |
@@ -358,9 +358,9 @@ The message never quotes an id, a text or a message of the driver.
 
 | Standard | |
 | --- | --- |
-| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.1 |
-| ARFA 1.3 | No level is declared yet |
-| OWASP ASVS 5.0 | No level is declared yet. [SECURITY.md](SECURITY.md) has a place for each requirement of levels 1 and 2: its tests, or the reason why it is yours or does not apply |
+| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.12.0. The [quality record](docs/quality/QD-V4120-COMPLIANCE.md) has the measured value of each gate |
+| ARFA 1.3 | Level 1. [KC-AI-012](docs/spec/KC-AI-012.md#arfa-13) says where each principle is |
+| OWASP ASVS 5.0 | Level 2. [SECURITY.md](SECURITY.md#asvs-50) has a place for each requirement of levels 1 and 2: its tests, or the reason why it is yours or does not apply |
 
 ## Compatibility
 
