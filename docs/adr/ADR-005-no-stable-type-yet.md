@@ -7,13 +7,14 @@
 
 A version number promises nothing until each type says whether it belongs to the public API (Specification, section 32.3). A
 stable type cannot change before the next major version. 0.1.0 is the first release of this library, so no application has
-relied on it yet, and [KC-AI-012](../spec/KC-AI-012.md#scope-of-01) names parts that are still to come.
+relied on it yet, and [KC-AI-012](../spec/KC-AI-012.md#scope-of-01) names parts that 0.1 leaves out and a later version may
+bring.
 
 ## Decision
 
-1. **Every type that an application builds, implements, receives or catches is `@experimental`**, and so are the tables and
-   the roles of `resources/database/knowledge.sql` and the two schemas in `schemas/`. A minor version may change them, and the
-   changelog says how to upgrade.
+1. **Every type that an application builds, calls, passes, implements, receives or catches is `@experimental`**, and so are
+   the tables and the roles of `resources/database/knowledge.sql` and the two schemas in `schemas/`. A minor version may
+   change them, and the changelog says how to upgrade.
 2. **Everything else is `@internal`** and can change in any version.
 3. **No type is `@api` yet.** These questions have to be settled first:
 
@@ -21,7 +22,7 @@ relied on it yet, and [KC-AI-012](../spec/KC-AI-012.md#scope-of-01) names parts 
    | --- | --- |
    | `ScopedRetrieval`, `SearchBudget` | One implementation exists. Other metrics, an approximate index and text search (R03) may need another question or another limit |
    | `Citation`, `citation.json` | Every citation is `unverified`. A verifier that supports or contradicts a claim (R05) needs more values |
-   | `PgVectorIngestion`, the tables | A document is in one revision of a corpus at a time. A job that fills a new revision beside the old one (R04) would change that |
+   | `PgVectorIngestion`, the tables | One call stores one document, and a document is in one revision of a corpus at a time. A job that fills a new corpus beside the old one (R04) may need other methods, or a key that names the revision |
 
 `ApiSurfaceTest` compares the mark of each type with this rule.
 
