@@ -1,1 +1,1 @@
-Synthetic refund policy: return is allowed within 30 days.
+Invoice 42 was paid on 2026-12-01.

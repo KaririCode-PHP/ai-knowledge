@@ -13,7 +13,7 @@ The Serializer canonicalizer is not a storage validator: a representable integer
 of 2^53 is accepted, while its next neighbor is rejected. pgvector 1.0.0 stores
 vector elements as binary32, limits vectors to 16,000 dimensions, and computes L2
 squared distance with a binary32 accumulator. Finite stored elements alone do
-not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md).
+not guarantee a finite score. See the [entry study](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/docs/quality/K1-ENTRY-GATE.md).
 
 ## Decision
 
@@ -41,7 +41,7 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
    original decimal token. Require identical binary32 bits from the database.
    Direct source-decimal-to-binary32 rounding is not the contract: the two
    rounding paths may differ near a midpoint. See the
-   [transfer diagnostic](../quality/K1-QUANTIZATION-STUDY.md).
+   [transfer diagnostic](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/docs/quality/K1-QUANTIZATION-STUDY.md).
    At most 16,000 differences of magnitude
    2^55 have squared sum less than 2^124, below the binary32 maximum of
    approximately 2^128. This provides headroom for accumulation. The stored
@@ -73,9 +73,9 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
 - The accepted lineage encoding is unchanged; before persistence, the adapter
   adds a separate exact storage check. Values accepted by shape validation
   can still fail K1 storage admission.
-- Published Serializer 3.3.0 does not expose the required observed-number API.
-  The integrated main implementation is not a released dependency; runtime
-  adoption requires an admitted release.
+- At acceptance, published Serializer 3.3.0 did not expose the required
+  observed-number API. As of 2026-12-27, the admitted signed Serializer
+  4.0.0 release supplies that API and is locked by this component.
 - K1 requires reproducible PostgreSQL/pgvector tests of range, rounding,
   score overflow, tenant predicates and RLS including connection reuse,
   revocation and tombstone races, and incomplete scan outcomes.
@@ -100,7 +100,7 @@ not guarantee a finite score. See the [entry study](../quality/K1-ENTRY-GATE.md)
 ## References
 
 - [KC-AI-012](../spec/KC-AI-012.md), R01–R03; ADR-001 and ADR-002.
-- [Entry study and acceptance oracles](../quality/K1-ENTRY-GATE.md).
+- [Entry study and acceptance oracles](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/docs/quality/K1-ENTRY-GATE.md).
 - [pgvector 1.0.0 vector storage](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/src/vector.h).
 - [pgvector 1.0.0 L2 accumulator](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/src/vecutils.c).
 - [PostgreSQL row security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html).

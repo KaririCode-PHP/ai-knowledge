@@ -74,7 +74,7 @@ difference before runtime implementation begins.
 - [RFC 8785, JSON Canonicalization Scheme](https://www.rfc-editor.org/rfc/rfc8785).
 - [KaririCode Specification 4.9.0][spec], §§17, 29 and 32.3; ARFA 1.3.
 
-[comparison]: ../quality/LINEAGE-CANONICALIZATION-STUDY.md
+[comparison]: https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/docs/quality/LINEAGE-CANONICALIZATION-STUDY.md
 [shared]: https://github.com/KaririCode-PHP/ai-platform/blob/5b3e8585d92a8694e4b09feb7b47d31553e35f36/docs/adr/ADR-002-shared-mechanism-owners.md
 [serializer]: https://github.com/KaririCode-PHP/serializer/blob/0e0b60c4c934fe565af17bbe3b0ccec122b3ac6b/docs/adr/ADR-010-strict-json-and-one-canonical-text.md
 [spec]: https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e

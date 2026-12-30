@@ -14,7 +14,7 @@ One approximate index shared by all tenants adds a problem. According to the pgv
 1.0.0 documentation, the data of one tenant then changes what the others find and how
 fast, and the way to isolate them is a list partition or a separate table per tenant.
 
-The [research decisions](../architecture/RESEARCH-DECISIONS.md) already take the exact
+The [research decisions](https://github.com/KaririCode-PHP/ai-knowledge/blob/ee757a8f576b1deafc65774a073acead5e685b91/docs/architecture/RESEARCH-DECISIONS.md) already take the exact
 authorized search as the reference, and forbid relaxing an access rule to fill a
 result.
 
