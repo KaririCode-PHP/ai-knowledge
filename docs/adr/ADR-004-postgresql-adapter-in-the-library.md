@@ -48,7 +48,10 @@ an incomplete search returns.
    because PostgreSQL lets new readers share a row while a writer waits for it: a stream of readings could hold a revocation
    back without an end. In the queue, a reading that starts after the revocation waits behind it. Each right of an actor has a
    place of its own, so a job that writes does not hold back the end of the right to read. Nobody waits for a document without
-   the right to read it, because the time would tell a stranger that it is there.
+   the right to read it, because the time would tell a stranger that it is there. A revocation waits up to a minute and every
+   other call five seconds, so it outlasts the jobs that are at work with the right. The server ends the session of a process
+   that stands still for ten seconds in the middle of a call, so a frozen process holds no right alive (maintainer decision,
+   2026-12-30).
 9. **An incomplete search returns no hits.** It says which limit it met. The rows that a stopped scan happened to see have no
    order that means anything.
 10. **What is handed out is checked first.** The text must have the digest that its lineage names, and the lineage must have the

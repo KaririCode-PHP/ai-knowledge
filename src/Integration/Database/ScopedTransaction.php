@@ -26,15 +26,22 @@ final readonly class ScopedTransaction
     /** How long a statement waits for a row that another transaction holds. */
     private const string LOCK_TIMEOUT = '5s';
 
+    /** A change of a right outlasts the jobs that are at work with it. Later ones wait behind it, so it comes to its end. */
+    private const string LOCK_TIMEOUT_OF_A_RIGHT = '60s';
+
     /** Read committed, whatever the server has: a statement that waited for a lock then sees what was committed. */
     private const string ISOLATION = 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED';
 
-    /** An empty time keeps the limit that the connection has. */
+    /**
+     * An empty time keeps the limit that the connection has. A client that hangs in the middle of a call loses its session
+     * after ten seconds, and with it the locks that a revocation waits for.
+     */
     private const string SCOPE = <<<'SQL'
         SELECT set_config('role', ?, true),
                set_config('app.tenant_id', ?, true),
                set_config('app.actor_id', ?, true),
                set_config('lock_timeout', ?, true),
+               set_config('idle_in_transaction_session_timeout', '10s', true),
                set_config('statement_timeout', COALESCE(NULLIF(?, ''), current_setting('statement_timeout')), true)
         SQL;
 
@@ -136,7 +143,11 @@ final readonly class ScopedTransaction
         $this->connection->executeStatement(self::ISOLATION);
         try {
             $this->connection->executeQuery(self::SCOPE, [
-                $role->value, $caller->tenantId, $caller->actorId, self::LOCK_TIMEOUT, (string) $milliseconds,
+                $role->value,
+                $caller->tenantId,
+                $caller->actorId,
+                KnowledgeRole::Grantor === $role ? self::LOCK_TIMEOUT_OF_A_RIGHT : self::LOCK_TIMEOUT,
+                (string) $milliseconds,
             ])->free();
         } catch (QueryException $failure) {
             throw \in_array($failure->sqlState, self::ROLE_REFUSED, true)

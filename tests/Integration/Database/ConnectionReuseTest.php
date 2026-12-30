@@ -23,6 +23,7 @@ final class ConnectionReuseTest extends DatabaseTestCase
         parent::setUp();
         $this->connection->executeStatement("SET statement_timeout = '47s'");
         $this->connection->executeStatement("SET lock_timeout = '11s'");
+        $this->connection->executeStatement("SET idle_in_transaction_session_timeout = '13s'");
     }
 
     #[Test]
@@ -81,13 +82,14 @@ final class ConnectionReuseTest extends DatabaseTestCase
     private function assertClean(): void
     {
         self::assertSame(
-            ['role' => 'kc_ai_test_app', 'tenant' => '', 'actor' => '', 'statement' => '47s', 'lock' => '11s'],
+            ['role' => 'kc_ai_test_app', 'tenant' => '', 'actor' => '', 'statement' => '47s', 'lock' => '11s', 'idle' => '13s'],
             $this->connection->executeQuery(<<<'SQL'
                 SELECT current_user AS role,
                        COALESCE(current_setting('app.tenant_id', true), '') AS tenant,
                        COALESCE(current_setting('app.actor_id', true), '') AS actor,
                        current_setting('statement_timeout') AS statement,
-                       current_setting('lock_timeout') AS lock
+                       current_setting('lock_timeout') AS lock,
+                       current_setting('idle_in_transaction_session_timeout') AS idle
                 SQL)->fetchAssociative(),
         );
         self::assertFalse($this->connection->isTransactionActive());

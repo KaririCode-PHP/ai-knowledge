@@ -412,6 +412,34 @@ final class ConcurrencyTest extends DatabaseTestCase
         $other->finish();
     }
 
+    /**
+     * The process of a reading stands still while it holds the right. The server ends that session after ten seconds. No other
+     * call would wait for so long, but the revocation does, and the text is not handed out. This test takes the ten seconds.
+     */
+    #[Test]
+    public function aReadingThatHangsDoesNotHoldBackTheEndOfItsRight(): void
+    {
+        $this->store();
+        $hit = $this->hits()[0];
+        $reading = $this->connection;
+        $revoked = false;
+        $clock = function () use ($reading, &$revoked): \DateTimeImmutable {
+            $this->connection = self::$database->connect();
+            $revoked = $this->grants()->revoke('invoices', 'ana', CorpusPermission::Read);
+            $this->connection = $reading;
+
+            return new \DateTimeImmutable();
+        };
+
+        try {
+            $this->retrieval(clock: $clock)->materialize($hit->reference, 'question-1');
+            self::fail('The text was handed out.');
+        } catch (KnowledgeStorageException) {
+            self::assertTrue($revoked);
+        }
+        self::assertSame(0, self::$database->value("SELECT count(*) FROM kc_ai_corpus_grant WHERE tenant_id = 'acme' AND actor_id = 'ana'"));
+    }
+
     /** What the library stores for the invoice 42, stored by a session that commits when somebody waits for it. */
     private function sessionThatStoresTheInvoice(): OtherSession
     {

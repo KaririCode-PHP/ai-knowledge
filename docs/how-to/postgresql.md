@@ -261,10 +261,13 @@ An attempt that is repeated after a lost answer gives `Replayed` when the first 
 
 - **Use the primary server.** `materialize()` locks rows, and a standby refuses that.
 - **Let nothing wait for long.** A call waits at most five seconds for each lock that another transaction holds. Then it fails with the
-  SQLSTATE `55P03`. A job that stores a document is such a transaction, and readings of that document wait for it.
-- **Repeat a revocation until it answers.** `revoke()` waits for what the actor is doing with this right. When it throws, the right
-  may still be there. Jobs that overlap and take longer than five seconds each keep it from ending, so stop the jobs of that account
-  first. Do not delete the row with a statement of your own: only the methods of the library take a place in front of later readings.
+  SQLSTATE `55P03`. A job that stores a document is such a transaction, and readings of that document wait for it. The server ends
+  the session of a process that stands still for ten seconds in the middle of a call. That call throws, and nothing of it holds.
+- **Repeat a revocation until it answers.** `revoke()` waits up to a minute for each lock, because it has to outlast what the actor is
+  doing with this right. What the actor begins later waits behind it, and fails when that takes more than five seconds. When `revoke()` throws,
+  the right may still be there. The usual reason is one job that took longer than a minute, or a lower `statement_timeout` of your
+  connection. Stop that job first. `allow()` has the same limit. Do not delete the row with a statement of your own: only the methods
+  of the library take a place in front of later readings.
 - **Record what was refused.** Pass a function as `listener` to the three classes of this guide, and write the events with an
   `obstacle` to your log. The caller does not learn whether a text is missing or not permitted; these events say it. Add the time
   and the request, and for `allow()` and `revoke()` the actor and the right that you changed: the event has none of these. The
