@@ -3,11 +3,11 @@
     "php_version": "8.4.29",
     "lanes": {
         "question/jit": {
-            "instructions": 45979206,
+            "instructions": 45839076,
             "ratio": null
         },
         "question/opcache": {
-            "instructions": 60389013,
+            "instructions": 60388982,
             "ratio": null
         }
     }

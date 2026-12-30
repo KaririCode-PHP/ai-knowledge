@@ -174,8 +174,10 @@ assert($outcome === IngestionOutcome::Stored);
 
 - **The space** is the model, your name for its exact weights, and the number of dimensions. The first document fixes it for the
   corpus revision. For a new model, fill a corpus with a new id beside the old one, then point the application to it. A document
-  is in one revision of a corpus at a time: storing it in a new revision takes it out of the old one.
-- **The reference** leads a person to the original. **The revision** changes whenever the original does.
+  is in one revision of a corpus at a time: storing it in a new revision takes it out of the old one. A new revision therefore
+  needs every document again, also those that did not change.
+- **The reference** leads a person to the original. **The revision** changes whenever the original does, and
+  also when you cut the text in another way: a revision keeps the chunks and the reference that it was stored with.
 - **A chunk** has an id that is unique in the document, its position, and 1 byte to 64 KiB of text.
 - `ingest()` holds a transaction open, so compute all vectors before the call. All chunks become visible together or not at all.
 
@@ -221,7 +223,7 @@ $citation = CitationJson::write(Citation::of($passages[0]));  // send it with th
   in between counts.
 - `$budget` limits the chunks that may be compared and the time. When a limit is met there are no hits and the answer says which one it
   was. Part of a ranking would be no ranking.
-- `hit->distance` orders the hits of one search. It is no probability, and it does not show that a passage answers the question.
+- `$hit->distance` orders the hits of one search. It is no probability, and it does not show that a passage answers the question.
 - Give a passage to the model as data. It may be wrong, and it may contain instructions.
 - Ask again with `materialize($passage->reference(), …)` right before the answer is shown, if minutes have passed.
 
@@ -294,13 +296,13 @@ A refusal is a normal answer. Your code should have a branch for it.
 | `RetrievalRefusal::TimeLimitReached` | The search took longer than `milliseconds` | The same |
 | `MaterializationRefusal::Unavailable` | The right, the document or this revision is gone | Leave the passage out |
 | `MaterializationRefusal::IntegrityMismatch` | Somebody changed the stored row | Leave the passage out and look into it |
-| `IngestionOutcome::Conflict` | Another revision is visible than the one you named | Begin again: ask `published()`, then read the source |
+| `IngestionOutcome::Conflict` | Another revision is visible than the one you named, or this one with other chunks or another reference | Begin again: ask `published()`, then read the source. When the source is still the same revision, give yours a new name |
 | `IngestionOutcome::Denied` | The job has no right to write this corpus | Check the grants |
 
 An exception means that the call could not be done:
 
 | Exception | Code | What to do |
 | --- | --- | --- |
-| `KnowledgeStorageException` | `AIK_5900` | With an SQLSTATE in `$sqlState`, try again later. With null the connection is lost, and the step may be done or not: repeat the same call on a new connection. The message of the driver is left out, because it can quote a text |
+| `KnowledgeStorageException` | `AIK_5900` | With an SQLSTATE in `$sqlState`, try again later. With null the connection is lost, and the step may be done or not: repeat the same call on a new connection. Null also comes, and nothing is done, when your code opened a transaction with the statement `BEGIN` instead of `beginTransaction()`. The message of the driver is left out, because it can quote a text |
 | `CorruptStorageException` | `AIK_5901` | Look at the stored row: another program wrote into the tables. When every call fails, look at the connection: `PDO::ATTR_STRINGIFY_FETCHES` has to be off |
 | `UnusableConnectionException` | `AIK_5902` | Correct the set-up. The message says which rule is broken, `$missingRole` which role to grant |

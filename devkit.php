@@ -6,7 +6,8 @@ declare(strict_types=1);
 return [
     'performance' => [
         'benchmarks' => [
-            'question' => ['script' => 'tools/quality/lane-question.php'],
+            // The tracing JIT goes on compiling until the 32nd pass.
+            'question' => ['script' => 'tools/quality/lane-question.php', 'warmup' => 40],
         ],
         'modes' => ['opcache', 'jit'],
         'tolerance' => 0.01,

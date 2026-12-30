@@ -45,7 +45,7 @@ use KaririCode\Database\Contract\Connection;
  * $ingestion = new PgVectorIngestion($connection, $context);
  * $published = $ingestion->published('invoices', 'invoice-42');
  * $document = $readSource('invoice-42');   // after published(), or a slow job brings back an old text
- * if ($published?->sourceRevision === $document->revision) {
+ * if ($published?->sourceRevision === $document->revision && $published->corpusRevision === $corpus->revision) {
  *     return;   // nothing new, so no vector has to be computed
  * }
  * $outcome = $ingestion->ingest($corpus, $document, $embed($document), replaces: $published);

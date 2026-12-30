@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /*
- * The work whose instructions `composer perf-cachegrind` counts (Specification §13.4 and §13.5): what this library does in
- * PHP for a question. One pass answers two questions. For each it reads the vector of 1,024 numbers that a model server
+ * The work whose instructions `composer perf-cachegrind` counts (Specification §13.4 and §13.5): a part of what this library
+ * does in PHP for a question. One pass answers two questions. For each it reads the vector of 1,024 numbers that a model server
  * sent, and for ten passages it makes the origin, the evidence and the citation, writes both records and reads the citation
- * back. The search itself runs in PostgreSQL, and docs/quality/EXACT-SEARCH.md has its times.
+ * back. Not counted are the text and the digest of the vector for the database, about half as much again, and the calls to the
+ * database. The search itself runs in PostgreSQL, and docs/quality/EXACT-SEARCH.md has its times.
  */
 
 use KaririCode\AI\Knowledge\Core\CitationJson;

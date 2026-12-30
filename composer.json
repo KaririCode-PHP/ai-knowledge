@@ -17,6 +17,9 @@
     "require-dev": {
         "kariricode/database": "^5.2"
     },
+    "conflict": {
+        "kariricode/database": "<5.2 || >=6.0"
+    },
     "suggest": {
         "ext-pdo_pgsql": "PostgreSQL connections of kariricode/database, which PgVectorRetrieval, PgVectorIngestion and CorpusGrants use",
         "kariricode/database": "Search, reading, ingestion and access rules on PostgreSQL with pgvector (^5.2)"

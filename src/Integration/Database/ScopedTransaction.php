@@ -122,7 +122,8 @@ final readonly class ScopedTransaction
         } catch (DatabaseException $failure) {
             $sqlState = $failure instanceof QueryException ? (string) $failure->sqlState : '';
 
-            throw KnowledgeStorageException::statementFailed(1 === preg_match('/\A[0-9A-Z]{5}\z/', $sqlState) ? $sqlState : null);
+            // PDO puts HY000 where the server sent no code. PostgreSQL has no class HY.
+            throw KnowledgeStorageException::statementFailed(1 === preg_match('/\A(?!HY)[0-9A-Z]{5}\z/', $sqlState) ? $sqlState : null);
         }
 
         return $result;

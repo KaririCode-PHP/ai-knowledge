@@ -181,6 +181,24 @@ final class GuardTest extends DatabaseTestCase
         self::assertSame(0, self::$database->value('SELECT count(*) FROM kc_ai_corpus'));
     }
 
+    /** So it is when libpq says in another language than English that the line broke. */
+    #[Test]
+    public function aFailureForWhichTheServerSentNoCodeHasNone(): void
+    {
+        self::$database->owner->exec(<<<'SQL'
+            CREATE FUNCTION no_code() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION USING ERRCODE = ''HY000''; END';
+            CREATE TRIGGER no_code BEFORE INSERT ON kc_ai_chunk FOR EACH ROW EXECUTE FUNCTION no_code();
+            SQL);
+        try {
+            $failure = $this->failure(fn() => $this->ingestion()->ingest(Samples::corpus(), Samples::document(), Samples::text()));
+        } finally {
+            self::$database->owner->exec('DROP FUNCTION no_code() CASCADE');
+        }
+
+        self::assertInstanceOf(KnowledgeStorageException::class, $failure);
+        self::assertNull($failure->sqlState);
+    }
+
     #[Test]
     public function aLostConnectionIsAFailureToo(): void
     {

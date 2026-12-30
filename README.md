@@ -85,7 +85,8 @@ the answer before anybody relies on it. [kariricode/authenticator](https://githu
   [ADR-001](docs/adr/ADR-001-exact-search-first.md)).
 - **Reading a passage.** The text, its origin, your id of the question and the time, handed out only after the second check
   (`ChunkReference`, `Evidence`, `MaterializationRefusal`).
-- **Records and citations.** Canonical JSON with a [schema](schemas). It is refused when anything in it but the time was changed
+- **Records and citations.** Canonical JSON with a [schema](schemas). A record that does not fit its text or its own hash is
+  refused. The hash is no signature, so keep the records where only your application can write
   (`EvidenceJson`, `Citation`, `CitationJson`; [What a citation says](#what-a-citation-says)).
 - **Refusals and failures.** A refusal is an answer that your code can branch on. An exception means that the database did
   not answer or is not set up as it should be ([Errors](#errors)).
@@ -220,7 +221,7 @@ $ingestion = new PgVectorIngestion($connection, $context);
 
 $published = $ingestion->published('invoices', 'invoice-42');
 $document = $readSource('invoice-42');   // your code, and only now
-if ($published?->sourceRevision !== $document->revision) {
+if ($published?->sourceRevision !== $document->revision || $published->corpusRevision !== $corpus->revision) {
     $outcome = $ingestion->ingest($corpus, $document, $cutAndEmbed($document), replaces: $published);
 }
 ```
@@ -229,7 +230,7 @@ if ($published?->sourceRevision !== $document->revision) {
 | --- | --- |
 | `Stored` | This revision, with all its chunks |
 | `Replayed` | This revision. An earlier attempt had stored it already |
-| `Conflict` | Another revision than the one in `replaces`. Begin again with `published()`, then read the source |
+| `Conflict` | Another revision than the one in `replaces`: begin again with `published()`, then read the source. Or this revision with other chunks or another reference: see the last point below |
 | `Withdrawn` | Nothing. The document was taken out |
 | `Denied` | What it showed before. The job may not write to this corpus |
 | `IncompatibleSpace` | What it showed before. The vectors are of another model than those of the corpus |
@@ -237,10 +238,14 @@ if ($published?->sourceRevision !== $document->revision) {
 
 - The first document of a corpus revision fixes its embedding space. For a new model, fill a corpus with a new id beside the
   old one, and then point the search to it. A document is in one revision of a corpus at a time: storing it in a new
-  revision takes it out of the old one.
+  revision takes it out of the old one. A new revision therefore needs every document again, also those that did not change,
+  and until then neither of the two is complete. That is why the job above compares both revisions.
 - `withdraw()` deletes the texts of a document in this corpus at once and keeps its id, so that no job stores it there again.
   Withdraw it in every corpus that holds it. Before you open a new corpus, repeat there what was withdrawn in the old one.
-- The library stores the chunks that you give it. Where to cut a text depends on the document, so your application decides.
+- The library stores the chunks that you give it. Where to cut a text depends on the document, so your application decides. A
+  revision keeps the chunks and the reference that it was stored with. When you cut your texts in another way, change the
+  revision too, for example from `7` to `7/cut-2`. Otherwise the job above finds nothing to do, and `ingest()` answers
+  `Conflict` each time.
 
 ## Who may read what
 
@@ -288,7 +293,7 @@ answer here:
 | Question | Who answers it |
 | --- | --- |
 | Is there such a text? | `CitationJson::read()`, for the evidence that the citation names |
-| Is it the text that was stored? | `materialize()` and `EvidenceJson::read()`, which compute the digest and the hash again |
+| Is it the text that was stored? | `materialize()`, which reads it from the database and computes the digest and the hash again. `EvidenceJson::read()` says only that a text and a record belong together: whoever can write both can compute the hash too |
 | May this person read it? | `materialize()`, for the moment of the call |
 | Does it support the answer? | Nobody in this library. Every citation is `unverified`, and a small distance does not change that |
 
@@ -369,10 +374,11 @@ says how to upgrade. Require `^0.1`, so that Composer takes no other minor relea
 
 | Tier | What | Promise |
 | --- | --- | --- |
-| `@experimental` | Every type that this page names, the tables and the roles of `knowledge.sql`, the two JSON schemas | They may change in a minor release |
+| `@experimental` | Every type that this page names, with `KnowledgeOperation`, `AccessObstacle` and `KnowledgeCode` that events and failures carry, the tables and the roles of `knowledge.sql`, the two JSON schemas | They may change in a minor release |
 | `@internal` | The other types | None. Do not use them |
 
-Texts of messages and performance are not part of any promise.
+Texts of messages and performance are not part of any promise. [ADR-005](docs/adr/ADR-005-no-stable-type-yet.md) says why no
+type is stable yet, and what has to be settled first.
 
 ## Development
 
@@ -393,7 +399,8 @@ composer security    # advisories, secrets and the tests of the refusals
 - Decisions: [exact search first](docs/adr/ADR-001-exact-search-first.md),
   [the twelve fields of an origin](docs/adr/ADR-002-lineage-canonicalization.md),
   [storage and rounding](docs/adr/ADR-003-k1-storage-and-retrieval-domain.md),
-  [the adapter in the library](docs/adr/ADR-004-postgresql-adapter-in-the-library.md)
+  [the adapter in the library](docs/adr/ADR-004-postgresql-adapter-in-the-library.md),
+  [no stable type yet](docs/adr/ADR-005-no-stable-type-yet.md) (proposed)
 - [How long an exact search takes](docs/quality/EXACT-SEARCH.md)
 
 ## Security

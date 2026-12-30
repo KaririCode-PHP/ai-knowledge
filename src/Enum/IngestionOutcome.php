@@ -18,10 +18,10 @@ namespace KaririCode\AI\Knowledge\Enum;
  * ```php
  * use KaririCode\AI\Knowledge\Enum\IngestionOutcome;
  *
- * // An indexing job is done in the first three cases, and starts again from the source in the fourth.
+ * // An indexing job is done in the first three cases. After a conflict it begins again with published(), and not with the source.
  * $next = static fn(IngestionOutcome $outcome): string => match ($outcome) {
  *     IngestionOutcome::Stored, IngestionOutcome::Replayed, IngestionOutcome::Withdrawn => 'done',
- *     IngestionOutcome::Conflict => 'read the source again',
+ *     IngestionOutcome::Conflict => 'ask published(), then read the source',
  *     IngestionOutcome::Denied, IngestionOutcome::IncompatibleSpace, IngestionOutcome::DuplicateChunk => 'tell an operator',
  * };
  * assert($next(IngestionOutcome::Replayed) === 'done');
@@ -39,7 +39,7 @@ enum IngestionOutcome
     /** This revision, with the same text, was the visible one already. Nothing changed. */
     case Replayed;
 
-    /** Another revision is visible than the one that this attempt wanted to replace. Nothing changed. */
+    /** Another revision is visible than the one that this attempt wanted to replace, or this one with other chunks or another reference. Nothing changed. */
     case Conflict;
 
     /** The document is withdrawn, now or since earlier. Nothing can be stored under its id again. */

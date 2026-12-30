@@ -112,6 +112,10 @@ final class RowSecurityTest extends DatabaseTestCase
         yield 'a grant for oneself' => [
             self::WRITER, "INSERT INTO kc_ai_corpus_grant (tenant_id, actor_id, permission, corpus_id) VALUES ('acme', 'ivo', 'read', 'invoices')",
         ];
+        yield 'a grant that the reader gives to oneself' => [
+            self::READER, "INSERT INTO kc_ai_corpus_grant (tenant_id, actor_id, permission, corpus_id) VALUES ('acme', 'ana', 'read', 'contracts')",
+        ];
+        yield 'a grant that the reader takes away' => [self::READER, 'DELETE FROM kc_ai_corpus_grant'];
         yield 'a deleted text for the reader' => [self::READER, 'DELETE FROM kc_ai_chunk'];
         yield 'a grant that the reader changes' => [self::READER, "UPDATE kc_ai_corpus_grant SET corpus_id = 'contracts'"];
         yield 'a lock column that the reader changes' => [self::READER, 'UPDATE kc_ai_corpus_grant SET read_lock = false'];
