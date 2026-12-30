@@ -146,6 +146,34 @@ final class RowSecurityTest extends DatabaseTestCase
         }
     }
 
+    /** One right more changes who may do what, so this list is written out. The tests above ask for the rows and the columns. */
+    #[Test]
+    public function noRoleHasARightThatItDoesNotNeed(): void
+    {
+        $rights = self::$database->owner->query(<<<'SQL'
+            SELECT concat_ws(' ', grantee, privilege_type, table_name) COLLATE "C" FROM information_schema.role_table_grants
+            WHERE grantee LIKE 'kc\_ai\_knowledge\_%' OR (grantee = 'PUBLIC' AND table_name LIKE 'kc\_ai\_%') ORDER BY 1
+            SQL);
+
+        self::assertNotFalse($rights);
+        self::assertSame([
+            self::GRANTOR . ' DELETE kc_ai_corpus_grant',
+            self::GRANTOR . ' INSERT kc_ai_corpus_grant',
+            self::GRANTOR . ' SELECT kc_ai_corpus_grant',
+            self::READER . ' SELECT kc_ai_chunk',
+            self::READER . ' SELECT kc_ai_corpus',
+            self::READER . ' SELECT kc_ai_corpus_grant',
+            self::READER . ' SELECT kc_ai_document',
+            self::WRITER . ' DELETE kc_ai_chunk',
+            self::WRITER . ' INSERT kc_ai_chunk',
+            self::WRITER . ' INSERT kc_ai_corpus',
+            self::WRITER . ' INSERT kc_ai_document',
+            self::WRITER . ' SELECT kc_ai_corpus',
+            self::WRITER . ' SELECT kc_ai_corpus_grant',
+            self::WRITER . ' SELECT kc_ai_document',
+        ], $rights->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
     #[Test]
     public function thePoliciesBindTheOwnerOfTheTablesToo(): void
     {
