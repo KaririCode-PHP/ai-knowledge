@@ -3,9 +3,9 @@
 Notable changes of the library, for the people who use it. Versions follow [Semantic Versioning](https://semver.org/). Before
 1.0 a minor release may change the API.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-30
 
-This will be 0.1.0, the first release.
+The first release.
 
 ### Added
 
